@@ -1,0 +1,19 @@
+schema_version: 1
+name: min-fixture
+seed: 0
+model:
+  provider: openai
+  model_id: gpt-test
+  temperature: 0.0
+  max_output_tokens: 1024
+prompt_version: react_v1
+dataset:
+  name: swebench_lite
+  subset_seed: 0
+  instance_ids:
+    - repo__a-1
+    - repo__b-2
+budget:
+  max_steps: 20
+  max_usd: 1.5
+  max_wall_seconds: 600

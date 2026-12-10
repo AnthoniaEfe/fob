@@ -1,0 +1,20 @@
+# Same experiment as experiment_min.yaml. Key order and comments differ.
+budget:
+  max_wall_seconds: 600
+  max_usd: 1.5
+  max_steps: 20
+dataset:
+  instance_ids:
+    - repo__a-1
+    - repo__b-2
+  subset_seed: 0
+  name: swebench_lite
+prompt_version: react_v1
+seed: 0
+name: min-fixture
+schema_version: 1
+model:
+  max_output_tokens: 1024
+  temperature: 0.0
+  model_id: gpt-test
+  provider: openai
