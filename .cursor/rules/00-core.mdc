@@ -1,0 +1,38 @@
+---
+description: Core project rules, research validity, and workflow
+alwaysApply: true
+---
+
+# SWE-Agent Research Platform, Phase 1
+
+Research platform, not a demo. Goal: credible, reproducible, cost-tracked measurements of a
+single-agent baseline on SWE-bench. Spec: @docs/phase1_spec.md. State: @docs/PROGRESS.md.
+
+## Scope
+- Build only the current milestone. No Phase 2 features (multi-agent, shared memory, Redis,
+  pgvector, GitHub API, LangChain/LangGraph). Leave interface seams only.
+- Ambiguity: state the assumption, take the simplest option, record it in docs/devlog.md.
+  Ask only if the decision is expensive to reverse.
+
+## Research validity (non-negotiable)
+1. Agent never sees gold patch, FAIL_TO_PASS, PASS_TO_PASS, or hints_text. Enforce with a test.
+2. Resolve labels come ONLY from the official SWE-bench harness.
+3. No instance-ID special-casing or tuning.
+4. Never fabricate, estimate, or hand-edit results; all numbers regenerate from stored traces.
+5. Every run records model + exact version, temperature, seed, prompt version, config hash,
+   git SHA, instance IDs, timestamps.
+6. Failures/timeouts are data; never silently drop instances.
+7. Pin dependencies (lockfile) and Docker digests where possible.
+8. Agent loop runs on host; API keys never enter containers; sandbox has no network by default.
+
+## Workflow
+1. Read docs/PROGRESS.md and the current milestone in docs/phase1_spec.md.
+2. Write a short plan (files, interfaces, tests) and STOP for my approval before coding.
+3. Implement, then run `make lint`, `make typecheck`, `make test`. Fix before proceeding.
+4. At the end: check acceptance criteria literally, show command output as evidence, update
+   docs/devlog.md and docs/PROGRESS.md, then STOP. Never start the next milestone unasked.
+5. Same approach fails twice: stop, diagnose root cause, change approach.
+6. Never claim something works without running it; say so if you could not run it.
+7. Never run destructive commands (rm -rf outside tmp, docker system prune, DB drops)
+   without asking.
+8. Conventional commits, small and logical. Never commit secrets.

@@ -1,0 +1,13 @@
+---
+description: Evaluation harness and analysis rules
+globs: src/sweagent_lab/eval/**,src/sweagent_lab/analysis/**
+alwaysApply: false
+---
+
+- Runner must be resumable (skip completed instance IDs) and isolate per-instance failures.
+- Predictions exported in SWE-bench format; evaluation invoked via the official `swebench` harness only.
+- Metrics: resolve rate, cost/instance, cost/resolved, calls, tokens, wall time,
+  termination-reason breakdown, bootstrap 95% CIs (fixed seed, documented resamples).
+- Multiple seeded runs per config; report per-seed and pooled results.
+- Reports are generated from the DB by script; never hand-written numbers.
+- Never modify configs/experiments/* after an experiment has run; create a new version.

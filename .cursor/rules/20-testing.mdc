@@ -1,0 +1,12 @@
+---
+description: Testing conventions
+globs: tests/**/*.py
+alwaysApply: false
+---
+
+- pytest. No real LLM calls unless marked `@pytest.mark.live`; use `FakeLLMClient`.
+- Required coverage: each tool incl. error paths, LLM wrapper (retry, cache hit/miss, cost math),
+  trace recorder, budget guards, and the leakage guard.
+- Integration test: full pipeline on 1-2 instances with a scripted `FakeLLMClient`.
+- Docker-dependent tests marked `@pytest.mark.docker` so CI can skip them.
+- Tests must be deterministic; no sleeps for synchronization.

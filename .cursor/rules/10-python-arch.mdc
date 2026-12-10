@@ -1,0 +1,22 @@
+---
+description: Python architecture and code-quality rules for src/
+globs: src/**/*.py
+alwaysApply: false
+---
+
+- Python 3.11+, full type annotations, `mypy --strict` and `ruff` clean.
+- Pydantic v2 for all configs and cross-module data. No untyped dicts across boundaries.
+- Swappable Protocols: `LLMClient`, `Sandbox`, `Tool`, `Agent`, `TraceRecorder`.
+  Implementations chosen by config; no hard imports of concretes in agent code.
+- All LLM calls go through the single `LLMClient` wrapper: retries with exponential backoff,
+  timeout, token + cost accounting, optional on-disk cache (key = hash of model+params+messages),
+  trace recording.
+- Per-instance budget guards: max steps, max USD, max wall time, max tokens per observation
+  (truncate with an explicit marker).
+- Tools return structured results (`ok`, `output`, `error`, `truncated`) and never raise
+  into the agent loop.
+- Sandbox: one container per instance, CPU/mem/time limits, no network, cleanup via context
+  manager and crash-safe.
+- No global state, no hidden randomness, seed everything.
+- Small single-responsibility modules; docstrings on public functions.
+- Prefer boring standard libraries.
