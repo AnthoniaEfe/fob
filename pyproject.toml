@@ -5,6 +5,8 @@ description = "Single-agent baseline and reproducible evaluation harness for SWE
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "datasets>=3",
+    "docker>=7.2.0",
     "pydantic>=2",
     "pydantic-settings>=2",
     "pyyaml>=6",
@@ -15,6 +17,7 @@ dev = [
     "mypy>=1.13",
     "pytest>=8",
     "ruff>=0.8",
+    "types-docker>=7.2.0.20261204",
     "types-PyYAML",
 ]
 
@@ -50,4 +53,5 @@ testpaths = ["tests"]
 markers = [
     "docker: tests that require Docker",
     "live: tests that call a real LLM",
+    "network: tests that need network access (Hugging Face, etc.)",
 ]

@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from sweagent_lab.config.hashing import config_hash
 from sweagent_lab.config.models import ExperimentConfig, RuntimeConfig
+from sweagent_lab.data.subset import require_frozen_subset
 
 
 def load_experiment(path: Path) -> ExperimentConfig:
@@ -26,12 +27,14 @@ def load_runtime() -> RuntimeConfig:
 
 
 def run_config_check(path: Path, *, pending_message: str) -> int:
-    """Validate ``path``, print its hash, and state that no run was started.
+    """Validate ``path``, require frozen instance IDs, print hash, and stop.
 
-    Returns 0 when the file validates and 1 when it does not.
+    Returns 0 when the file validates and has a non-empty frozen subset.
+    Returns 1 on schema or frozen-subset errors. Does not start a run.
     """
     try:
         cfg = load_experiment(path)
+        require_frozen_subset(cfg)
     except (OSError, ValueError, ValidationError) as exc:
         print(str(exc), file=sys.stderr)
         return 1

@@ -1,4 +1,4 @@
-.PHONY: setup lint typecheck test run-eval report db-up db-down
+.PHONY: setup lint typecheck test test-docker run-eval report freeze-subset db-up db-down
 
 setup:
 	@command -v uv >/dev/null 2>&1 || { \
@@ -17,7 +17,10 @@ typecheck:
 	uv run mypy --strict src tests
 
 test:
-	uv run pytest -q
+	uv run pytest -q -m "not network and not docker and not live"
+
+test-docker:
+	uv run pytest -q -m docker
 
 run-eval:
 	@test -n "$(CONFIG)" || { echo "CONFIG=configs/experiments/<file>.yaml is required"; exit 2; }
@@ -26,6 +29,19 @@ run-eval:
 report:
 	@test -n "$(CONFIG)" || { echo "CONFIG=configs/experiments/<file>.yaml is required"; exit 2; }
 	uv run python -m sweagent_lab.analysis --config "$(CONFIG)"
+
+freeze-subset:
+	@test -n "$(DATASET)" || { echo "DATASET=swebench_lite|swebench_verified is required"; exit 2; }
+	@test -n "$(SEED)" || { echo "SEED=<int> is required"; exit 2; }
+	@test -n "$(SIZE)" || { echo "SIZE=<int> is required"; exit 2; }
+	@test -n "$(OUT)" || { echo "OUT=path/to/output.yaml is required"; exit 2; }
+	uv run python -m sweagent_lab.data freeze \
+		--dataset "$(DATASET)" \
+		--seed "$(SEED)" \
+		--size "$(SIZE)" \
+		--out "$(OUT)" \
+		$(if $(SKELETON),--skeleton,) \
+		$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",)
 
 db-up:
 	docker compose up -d postgres

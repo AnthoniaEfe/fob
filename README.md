@@ -1,14 +1,17 @@
 # sweagent-lab
 
-Phase 1 foundation for measuring a single-agent baseline on SWE-bench. This
-milestone (M0) is the scaffold: packaging, CI, Postgres compose, and a
-deterministic experiment-config hash. It does not run an agent or score patches.
+Phase 1 foundation for measuring a single-agent baseline on SWE-bench.
+Milestones through M2: packaging, CI, Postgres compose, config hash, SWE-bench
+load/subset APIs, leakage guard, and `DockerSandbox`. It does not yet run an
+agent or score patches.
 
 ## Prerequisites
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - CPython 3.11 (`make setup` pins it)
-- Docker, only for `make db-up`
+- Docker for `make db-up` and `make test-docker` (SWE-bench amd64 images)
+- Network for Hugging Face loads (`make freeze-subset` or
+  `@pytest.mark.network`) and for pulling sandbox images
 
 Install uv if it is missing:
 
@@ -26,11 +29,27 @@ make test
 ```
 
 Acceptance on a clean clone is `make setup && make lint && make test`.
+Default tests skip `network`, `docker`, and `live` markers.
 
-`make run-eval CONFIG=path/to/experiment.yaml` validates that file and prints
-its config hash. Evaluation itself starts in M7. `make report CONFIG=...`
-does the same for the report CLI, which starts in M9. Neither command writes
-a run or prints metrics.
+Sandbox integration (needs Docker; pulls large amd64 SWE-bench images):
+
+```sh
+make test-docker
+```
+
+`make run-eval CONFIG=path/to/experiment.yaml` validates that file, requires a
+non-empty frozen `dataset.instance_ids` list, and prints its config hash.
+Evaluation itself starts in M7. `make report CONFIG=...` does the same for the
+report CLI, which starts in M9. Neither command writes a run or prints metrics.
+
+Freeze a deterministic subset (needs network):
+
+```sh
+make freeze-subset DATASET=swebench_lite SEED=0 SIZE=50 OUT=configs/experiments/subset.yaml
+```
+
+Optional `SKELETON=1` writes a full experiment skeleton with placeholder model
+fields. Do not treat that skeleton as a finished baseline config.
 
 `make db-up` starts the local Postgres described in `docker-compose.yml`.
 Copy `.env.example` to `.env` when a later milestone needs the database URL

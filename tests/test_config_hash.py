@@ -10,7 +10,7 @@ import yaml
 from pydantic import ValidationError
 
 from sweagent_lab.config.hashing import canonical_bytes, config_hash
-from sweagent_lab.config.loader import load_experiment
+from sweagent_lab.config.loader import load_experiment, run_config_check
 from sweagent_lab.config.models import ExperimentConfig
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -115,6 +115,14 @@ def test_cli_rejects_invalid_config(tmp_path: Path) -> None:
     )
     assert result.returncode == 1
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_run_config_check_rejects_empty_instance_ids(tmp_path: Path) -> None:
+    cfg = load_experiment(MIN_CONFIG)
+    empty = cfg.model_copy(update={"dataset": cfg.dataset.model_copy(update={"instance_ids": []})})
+    path = tmp_path / "empty_ids.yaml"
+    path.write_text(_dump(empty.model_dump(mode="json")), encoding="utf-8")
+    assert run_config_check(path, pending_message="should not appear") == 1
 
 
 def yaml_mapping(path: Path) -> dict[str, object]:

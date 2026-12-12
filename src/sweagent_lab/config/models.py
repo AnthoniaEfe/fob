@@ -24,9 +24,9 @@ class ModelConfig(BaseModel):
 class DatasetConfig(BaseModel):
     """Dataset name and the frozen instance-id list.
 
-    ``instance_ids`` may be empty until M1 freezes a subset. Order is
-    significant and is not sorted before hashing. A real run must refuse an
-    empty list; that check belongs to M1, not to this model.
+    ``instance_ids`` may be empty at the schema level so incomplete drafts can
+    still be hashed. Order is significant and is not sorted before hashing.
+    ``require_frozen_subset`` rejects empty or duplicate lists before resolve.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
