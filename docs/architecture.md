@@ -1,7 +1,7 @@
 # Architecture
 
-Public protocols still unpublished: `TraceRecorder`.
-`Sandbox` (M2), `Tool` (M3), `LLMClient` (M4), and `Agent` (M5) are published.
+Public protocols: `Sandbox` (M2), `Tool` (M3), `LLMClient` (M4), `Agent` (M5),
+`TraceRecorder` (M6). FastAPI (`api/`) is M8.
 
 ## Packages
 
@@ -13,11 +13,13 @@ src/sweagent_lab/
   tools/      Tool protocol, registry, nine sandbox-backed tools
   llm/        LLMClient, OpenAI + Fake clients, cache, retry, pricing
   agent/      ReActAgent, budgets, context truncation, prompts
-  eval/       M7 runner. Currently validates a config and prints its hash
-  analysis/   M9 reports. Currently validates a config and prints its hash
+  tracing/    TraceRecorder, Postgres + JSONL recorders, cost query
+  db/         SQLAlchemy models + session helpers (Alembic migrations)
+  eval/       runner, predictions export, harness adapters, metrics/report
+  api/        FastAPI: submit/list/inspect runs (background worker)
+  analysis/   regenerate baseline report + failure CSV from traces
 ```
 
-Planned and not yet created: `tracing/`, `db/`, `api/`.
 Phase 2 reuses the tool layer and the LLM layer verbatim.
 
 ## Experiment config vs runtime config
@@ -53,8 +55,9 @@ conversion to `AgentTask` (`instance_id`, `repo`, `base_commit`,
 Subset selection sorts the ID universe, then
 `random.Random(subset_seed).sample(size)`. Freeze with
 `make freeze-subset DATASET=... SEED=... SIZE=... OUT=...` (needs network).
-No baseline experiment YAML is committed until the Lite|Verified size, model,
-and budget placeholders are chosen.
+`configs/experiments/baseline_v1.yaml` is the M7 5-instance offline pilot
+(synthetic `pilot__*` IDs + `tests/fixtures/pilot_5.json`). Replace with a
+versioned config of real Lite/Verified IDs before live scoring.
 
 ## Sandbox
 
@@ -107,7 +110,50 @@ tools → append observations. Stops on `submit`, or budget limits
 (`max_steps` / `max_usd` / `max_wall_seconds`), or a malformed-tool-call
 retry cap. Old tool observations are truncated with an explicit marker;
 system + task messages are never dropped. Final `patch` comes from
-`sandbox.get_diff()`. In-memory `AgentResult.trace` holds steps until M6.
+`sandbox.get_diff()`. Optional `recorder` + `run_instance_id` persist LLM/tool
+steps via `TraceRecorder` during the loop; callers finish the instance with
+`finish_from_agent_result`.
+
+## Tracing + storage
+
+Schema (Alembic `20261215_0001`): `runs`, `run_instances`, `steps`,
+`llm_calls`, `tool_calls`, `eval_results`.
+`PostgresTraceRecorder` uses SQLAlchemy sessions (Postgres in prod; SQLite
+`create_all` in offline tests). `JsonlTraceRecorder` appends typed events under
+a directory. Reconstruction rebuilds instances with step / LLM / tool detail.
+`python -m sweagent_lab.tracing --run-id …` prints logged vs summed cost and
+call totals (`make migrate` applies Alembic to `RuntimeConfig.database_url`).
+
+## Evaluation
+
+`make run-eval CONFIG=…` loads a frozen experiment, runs `ReActAgent` per
+instance (ThreadPoolExecutor parallelism), exports SWE-bench predictions
+JSONL, invokes a `Harness`, stores resolve labels, and writes `metrics.json`
++ `metrics.md` under `outputs/<name>/<hash12>/seed_<n>/`. Default `--mode
+offline` uses FakeLLM + OfflineSandbox + FakeHarness + optional
+`--instances-json`. `--mode live` uses DockerSandbox + provider LLM +
+`OfficialHarness`. Runs resume via `run_meta.json` (skip completed IDs).
+Bootstrap CIs: 10 000 resamples, seed 0, percentile method.
+
+## HTTP API
+
+`create_app` / `create_production_app` expose OpenAPI. `POST /runs` validates a
+frozen `ExperimentConfig`, registers a trace run, enqueues a background worker
+job, and returns `202` with `run_id`. `GET /runs/{id}` returns status and
+aggregate metrics when complete; `GET /runs/{id}/instances/{iid}` returns the
+reconstructed instance trace. Default recorder is JSONL under
+`output_dir/_api_traces`; production with a Postgres `DATABASE_URL` uses
+`PostgresTraceRecorder`. Serve: `make serve-api` or
+`python -m sweagent_lab.api`.
+
+## Baseline report (M9)
+
+`make run-baseline CONFIG=… SEEDS="0 1 2"` runs eval per seed (`--seed`).
+`make report CONFIG=…` discovers `outputs/<experiment>/**/run_meta.json`,
+reconstructs each run from the TraceRecorder, pools instance-level outcomes,
+and writes `docs/baseline_report.md` (+ JSON sidecar) and
+`outputs/<experiment>/failures.csv`. Numbers are never hand-edited.
+Published comparison text is static literature references with caveats.
 
 ## Config hash
 
@@ -135,7 +181,7 @@ Resolve labels come only from the official SWE-bench harness (M7).
 
 ## Local Postgres
 
-`docker-compose.yml` runs Postgres 16 Alpine for later milestones. The image
-is pinned by the multi-arch index digest recorded in
-`docs/devlog.md`. `make setup` does not start it. Dev credentials in the
-compose file are for local use.
+`docker-compose.yml` runs Postgres 16 Alpine. The image is pinned by the
+multi-arch index digest recorded in `docs/devlog.md`. `make setup` does not
+start it; `make db-up` then `make migrate` applies the trace schema. Dev
+credentials in the compose file are for local use.

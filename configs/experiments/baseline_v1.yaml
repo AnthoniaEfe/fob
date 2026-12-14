@@ -1,0 +1,31 @@
+# 5-instance pilot for M7. Immutable once used in a real experiment run.
+# Offline: make run-eval CONFIG=configs/experiments/baseline_v1.yaml
+#   (defaults to offline FakeLLM + FakeHarness + tests/fixtures/pilot_5.json
+#    when OPENAI_API_KEY is unset)
+# Live: set OPENAI_API_KEY, make db-up && make migrate, then
+#   make run-eval CONFIG=configs/experiments/baseline_v1.yaml MODE=live
+#   and supply real SWE-bench Lite IDs in a new versioned config.
+schema_version: 1
+name: baseline_v1
+seed: 0
+model:
+  provider: openai
+  model_id: gpt-4.1-mini
+  temperature: 0.0
+  max_output_tokens: 4096
+  input_usd_per_1m_tokens: 0.4
+  output_usd_per_1m_tokens: 1.6
+prompt_version: react_v1
+dataset:
+  name: swebench_lite
+  subset_seed: 0
+  instance_ids:
+    - pilot__alpha-1
+    - pilot__beta-2
+    - pilot__gamma-3
+    - pilot__delta-4
+    - pilot__epsilon-5
+budget:
+  max_steps: 30
+  max_usd: 2.0
+  max_wall_seconds: 600

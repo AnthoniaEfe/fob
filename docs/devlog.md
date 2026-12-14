@@ -1,5 +1,125 @@
 # Devlog
 
+## 2026-12-15 — M9 baseline experiment + report
+
+- Added `src/sweagent_lab/analysis/`: discover runs, reconstruct metrics from
+  TraceRecorder, pool multi-seed results, render `docs/baseline_report.md`,
+  export `failures.csv` (category/root_cause/notes blank for manual taxonomy).
+- Published-numbers section cites external papers/leaderboard with caveats;
+  contains no fabricated platform results.
+- Eval CLI `--seed` override + `make run-baseline SEEDS="0 1 2"`.
+- `make report CONFIG=…` regenerates all report numbers from traces (JSONL default).
+- Offline pilot: 3 seeds × 5 synthetic instances (FakeLLM/FakeHarness). Live
+  Lite/Verified baseline requires a new frozen config + `MODE=live`.
+
+### Acceptance criteria evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| Numbers regenerate via `make report` | exit 0; `docs/baseline_report.md` from recorder reconstruct |
+| README one-command reproduction | README “Reproduce” section |
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 100 source files
+make test       # exit 0; 74 passed, 6 deselected
+make run-baseline CONFIG=configs/experiments/baseline_v1.yaml SEEDS="0 1 2"
+make report CONFIG=configs/experiments/baseline_v1.yaml
+```
+
+## 2026-12-15 — M8 FastAPI service
+
+- Added `src/sweagent_lab/api/` with FastAPI app factory, Pydantic schemas,
+  in-memory `RunStore`, and a daemon-thread `BackgroundWorker` (no Celery).
+- Endpoints: `POST /runs` (202 queued), `GET /runs`, `GET /runs/{id}` (status +
+  metrics), `GET /runs/{id}/instances/{iid}` (reconstructed trace), `GET /health`.
+- OpenAPI via FastAPI (`/docs`, `/openapi.json`). Serve with `make serve-api`.
+- Eval runner accepts optional pre-registered `run_id` for API submission.
+- Tests use `TestClient` + shared `JsonlTraceRecorder` + offline mode.
+- Assumption: API runs on the host (`uvicorn`); compose stays Postgres-only
+  for M8 (containerized API image deferred).
+
+### Acceptance criteria evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| API tests pass | `tests/test_api.py` (4 tests) |
+| Submit + inspect via HTTP | `test_submit_list_inspect_run` — POST → poll GET → instance trace |
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 93 source files
+make test       # exit 0; 72 passed, 6 deselected
+```
+
+## 2026-12-15 — M7 evaluation harness
+
+- Added eval runner: parallelism, per-instance isolation, resumability
+  (`run_meta.json` + skip completed instance IDs), failure capture.
+- Predictions JSONL (`instance_id`, `model_name_or_path`, `model_patch`).
+- Harness protocol: `OfficialHarness` shells to
+  `python -m swebench.harness.run_evaluation`; `FakeHarness` for offline
+  (non-empty patch ⇒ resolved). Resolve labels only from harness results
+  stored via `TraceRecorder.record_eval_result`.
+- Metrics: resolve rate + bootstrap 95% CI (10k resamples, seed 0),
+  cost/instance, cost/resolved, mean/median calls, tokens, wall time,
+  termination-reason breakdown → `metrics.json` + `metrics.md`.
+- Pilot config: `configs/experiments/baseline_v1.yaml` (5 synthetic IDs) +
+  `tests/fixtures/pilot_5.json`. Default CLI mode is `offline`.
+- `OfflineSandbox` in `sandbox/offline.py` for pilot/tests.
+
+### Acceptance criteria evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| `make run-eval CONFIG=configs/experiments/baseline_v1.yaml` e2e + metrics | exit 0; wrote metrics.json + metrics.md; resolve_rate=1.0 (5/5 FakeHarness) |
+| Tests | `tests/test_eval_runner.py`, `tests/test_eval_metrics.py` |
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 85 source files
+make test       # exit 0; 68 passed, 6 deselected
+make run-eval CONFIG=configs/experiments/baseline_v1.yaml  # exit 0
+```
+
+Assumption: pilot uses synthetic instance IDs + FakeHarness so CI/dev can
+meet the acceptance command without Docker/HF/API. Live scoring requires
+`MODE=live`, real Lite/Verified IDs, and the official swebench package.
+
+## 2026-12-15 — M6 tracing + storage
+
+- Added `src/sweagent_lab/db/` (SQLAlchemy models + session helpers) and
+  `src/sweagent_lab/tracing/` (`TraceRecorder`, `PostgresTraceRecorder`,
+  `JsonlTraceRecorder`, cost/call query, `finish_from_agent_result`).
+- Schema: `runs`, `run_instances`, `steps`, `llm_calls`, `tool_calls`,
+  `eval_results`. Alembic revision `20261215_0001`; `make migrate`.
+- Offline tests use SQLite `create_all` + JSONL (no live Postgres required).
+- `ReActAgent` optionally takes `recorder` + `run_instance_id` and records
+  every LLM/tool step; messages, tokens, cost, latency, termination reason
+  are stored.
+- Deps: `sqlalchemy>=2`, `alembic>=1.14`, `psycopg[binary]>=3`.
+
+### Acceptance criteria evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| Run fully reconstructable | `tests/test_tracing.py::test_postgres_sqlite_reconstruct_and_cost_match` (+ JSONL twin) |
+| Query cost/call totals match logged | `query_run_cost_totals` in those tests; CLI `python -m sweagent_lab.tracing` |
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 75 source files
+make test       # exit 0; 65 passed, 6 deselected
+```
+
 ## 2026-12-15 — M5 single-agent baseline
 
 - Added `src/sweagent_lab/agent/` with `ReActAgent`, `AgentResult`, context

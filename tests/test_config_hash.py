@@ -1,6 +1,7 @@
 """Config hash stability and the M0 eval/report seams."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -81,26 +82,21 @@ def test_missing_field_is_rejected(tmp_path: Path) -> None:
         load_experiment(path)
 
 
-@pytest.mark.parametrize(
-    ("module", "marker"),
-    [
-        ("sweagent_lab.eval", "Evaluation execution starts in M7. No run was started."),
-        ("sweagent_lab.analysis", "Report generation starts in M9. No report was written."),
-    ],
-)
-def test_cli_prints_hash_and_writes_nothing(tmp_path: Path, module: str, marker: str) -> None:
+def test_analysis_cli_exits_when_no_runs(tmp_path: Path) -> None:
+    """Without discovered traces, report CLI exits 2 (M9)."""
     expected = config_hash(load_experiment(MIN_CONFIG))
+    env = {**os.environ, "OUTPUT_DIR": str(tmp_path / "empty_out")}
     result = subprocess.run(
-        [sys.executable, "-m", module, "--config", str(MIN_CONFIG.resolve())],
+        [sys.executable, "-m", "sweagent_lab.analysis", "--config", str(MIN_CONFIG.resolve())],
         cwd=tmp_path,
         capture_output=True,
         text=True,
         check=False,
+        env=env,
     )
-    assert result.returncode == 0
+    assert result.returncode == 2
     assert expected in result.stdout
-    assert marker in result.stdout
-    assert list(tmp_path.iterdir()) == []
+    assert "no runs found" in result.stderr
 
 
 def test_cli_rejects_invalid_config(tmp_path: Path) -> None:

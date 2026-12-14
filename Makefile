@@ -1,5 +1,4 @@
-.PHONY: setup lint typecheck test test-docker run-eval report freeze-subset db-up db-down
-
+.PHONY: setup lint typecheck test test-docker run-eval run-baseline report freeze-subset db-up db-down migrate serve-api
 setup:
 	@command -v uv >/dev/null 2>&1 || { \
 		echo "uv is not installed. Install it with:"; \
@@ -24,11 +23,30 @@ test-docker:
 
 run-eval:
 	@test -n "$(CONFIG)" || { echo "CONFIG=configs/experiments/<file>.yaml is required"; exit 2; }
-	uv run python -m sweagent_lab.eval --config "$(CONFIG)"
+	uv run python -m sweagent_lab.eval --config "$(CONFIG)" \
+		$(if $(MODE),--mode "$(MODE)",) \
+		$(if $(INSTANCES_JSON),--instances-json "$(INSTANCES_JSON)",) \
+		$(if $(RECORDER),--recorder "$(RECORDER)",) \
+		$(if $(MAX_WORKERS),--max-workers "$(MAX_WORKERS)",) \
+		$(if $(SEED),--seed "$(SEED)",)
+
+run-baseline:
+	@test -n "$(CONFIG)" || { echo "CONFIG=configs/experiments/<file>.yaml is required"; exit 2; }
+	@seeds="$(or $(SEEDS),0 1 2)"; \
+	for s in $$seeds; do \
+		echo "=== baseline seed $$s ==="; \
+		$(MAKE) run-eval CONFIG="$(CONFIG)" SEED="$$s" \
+			MODE="$(MODE)" INSTANCES_JSON="$(INSTANCES_JSON)" \
+			RECORDER="$(RECORDER)" MAX_WORKERS="$(MAX_WORKERS)" || exit $$?; \
+	done
 
 report:
 	@test -n "$(CONFIG)" || { echo "CONFIG=configs/experiments/<file>.yaml is required"; exit 2; }
-	uv run python -m sweagent_lab.analysis --config "$(CONFIG)"
+	uv run python -m sweagent_lab.analysis --config "$(CONFIG)" \
+		$(if $(REPORT_MD),--report-md "$(REPORT_MD)",) \
+		$(if $(REPORT_JSON),--report-json "$(REPORT_JSON)",) \
+		$(if $(FAILURES_CSV),--failures-csv "$(FAILURES_CSV)",) \
+		$(if $(RECORDER),--recorder "$(RECORDER)",)
 
 freeze-subset:
 	@test -n "$(DATASET)" || { echo "DATASET=swebench_lite|swebench_verified is required"; exit 2; }
@@ -48,3 +66,9 @@ db-up:
 
 db-down:
 	docker compose down
+
+migrate:
+	uv run alembic upgrade head
+
+serve-api:
+	uv run python -m sweagent_lab.api --host "$(or $(HOST),127.0.0.1)" --port "$(or $(PORT),8000)"

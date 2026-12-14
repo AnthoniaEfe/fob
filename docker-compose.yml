@@ -10,5 +10,8 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  # API is served on the host in M8: `make serve-api` (uvicorn).
+  # A containerized API image is deferred; Postgres remains the compose dependency.
+
 volumes:
   pgdata:

@@ -41,6 +41,10 @@ def test_gemini_not_implemented(tmp_path: Path) -> None:
 
 
 def test_openai_requires_api_key(tmp_path: Path) -> None:
-    runtime = RuntimeConfig(cache_dir=tmp_path / "c", output_dir=tmp_path / "o")
+    runtime = RuntimeConfig(
+        openai_api_key=None,
+        cache_dir=tmp_path / "c",
+        output_dir=tmp_path / "o",
+    )
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
         build_llm_client(_cfg("openai"), runtime)

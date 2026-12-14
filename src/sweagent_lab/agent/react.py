@@ -11,11 +11,12 @@ from sweagent_lab.agent.types import AgentResult, AgentStep, TerminationReason
 from sweagent_lab.config.models import BudgetConfig
 from sweagent_lab.data.models import AgentTask
 from sweagent_lab.llm.protocol import LLMClient
-from sweagent_lab.llm.types import ChatMessage, ToolCallRequest
+from sweagent_lab.llm.types import ChatMessage, LLMResponse, ToolCallRequest
 from sweagent_lab.sandbox.protocol import Sandbox
 from sweagent_lab.tools.limits import ToolLimits
 from sweagent_lab.tools.protocol import ToolResult
 from sweagent_lab.tools.registry import ToolRegistry
+from sweagent_lab.tracing.protocol import TraceRecorder
 
 
 class ReActAgent:
@@ -32,6 +33,8 @@ class ReActAgent:
         max_observation_chars: int = 8_000,
         malformed_tool_call_retries: int = 3,
         tool_limits: ToolLimits | None = None,
+        recorder: TraceRecorder | None = None,
+        run_instance_id: str | None = None,
     ) -> None:
         del tool_limits  # tools already constructed with limits; kept for API symmetry
         self._llm = llm
@@ -41,6 +44,8 @@ class ReActAgent:
         self._prompt_version = prompt_version
         self._max_observation_chars = max_observation_chars
         self._malformed_retries = malformed_tool_call_retries
+        self._recorder = recorder
+        self._run_instance_id = run_instance_id
 
     def run(self, task: AgentTask) -> AgentResult:
         """Run the agent until submit or a budget limit."""
@@ -101,18 +106,14 @@ class ReActAgent:
                 total_cost += response.cost_usd
                 steps += 1
                 messages.append(response.message)
-                trace.append(
-                    AgentStep(
-                        step_index=steps,
-                        kind="llm",
-                        detail={
-                            "cost_usd": response.cost_usd,
-                            "cached": response.cached,
-                            "tool_calls": [tc.model_dump() for tc in response.tool_calls],
-                            "finish_reason": response.finish_reason,
-                        },
-                    )
-                )
+                llm_detail = {
+                    "cost_usd": response.cost_usd,
+                    "cached": response.cached,
+                    "tool_calls": [tc.model_dump() for tc in response.tool_calls],
+                    "finish_reason": response.finish_reason,
+                }
+                trace.append(AgentStep(step_index=steps, kind="llm", detail=llm_detail))
+                self._record_llm(steps, context, response)
 
                 if not response.tool_calls:
                     malformed_streak += 1
@@ -139,7 +140,7 @@ class ReActAgent:
                     continue
 
                 for tool_call in response.tool_calls:
-                    ok, observation, parsed_name = self._dispatch_tool_call(tool_call)
+                    ok, observation, parsed_name, parsed_args = self._dispatch_tool_call(tool_call)
                     if not ok and parsed_name is None:
                         malformed_streak += 1
                         messages.append(
@@ -149,12 +150,15 @@ class ReActAgent:
                                 content=observation,
                             )
                         )
-                        trace.append(
-                            AgentStep(
-                                step_index=steps,
-                                kind="tool",
-                                detail={"error": observation, "malformed": True},
-                            )
+                        tool_detail = {"error": observation, "malformed": True}
+                        trace.append(AgentStep(step_index=steps, kind="tool", detail=tool_detail))
+                        self._record_tool(
+                            steps,
+                            tool_name=tool_call.name,
+                            arguments={},
+                            ok=False,
+                            output=observation,
+                            error=observation,
                         )
                         if malformed_streak >= self._malformed_retries:
                             return self._finish(
@@ -184,6 +188,14 @@ class ReActAgent:
                             detail={"name": parsed_name, "ok": ok},
                         )
                     )
+                    self._record_tool(
+                        steps,
+                        tool_name=parsed_name or tool_call.name,
+                        arguments=parsed_args,
+                        ok=ok,
+                        output=observation,
+                        error=None if ok else observation,
+                    )
                     if parsed_name == "submit":
                         return self._finish(
                             task,
@@ -207,15 +219,20 @@ class ReActAgent:
                 error=str(exc),
             )
 
-    def _dispatch_tool_call(self, tool_call: ToolCallRequest) -> tuple[bool, str, str | None]:
-        """Run one tool call. Returns (ok, observation, tool_name_or_none_if_malformed)."""
+    def _dispatch_tool_call(
+        self, tool_call: ToolCallRequest
+    ) -> tuple[bool, str, str | None, dict[str, object]]:
+        """Run one tool call.
+
+        Returns (ok, observation, tool_name_or_none_if_malformed, parsed_args).
+        """
         name = tool_call.name
         try:
             args = _parse_arguments(tool_call.arguments)
         except ValueError as exc:
-            return False, f"Malformed tool arguments for {name!r}: {exc}", None
+            return False, f"Malformed tool arguments for {name!r}: {exc}", None, {}
         if name not in self._tools.names():
-            return False, f"Unknown tool: {name}", None
+            return False, f"Unknown tool: {name}", None, args
         result: ToolResult = self._tools.run(name, args)
         if result.ok:
             text = result.output
@@ -223,7 +240,66 @@ class ReActAgent:
             text = result.error or result.output or "tool failed"
             if result.output and result.error:
                 text = f"{result.error}\n{result.output}"
-        return result.ok, text, name
+        return result.ok, text, name, args
+
+    def _record_llm(
+        self,
+        step_index: int,
+        messages: list[ChatMessage],
+        response: LLMResponse,
+    ) -> None:
+        if self._recorder is None or self._run_instance_id is None:
+            return
+        self._recorder.record_step(
+            self._run_instance_id,
+            step_index,
+            "llm",
+            {
+                "cost_usd": response.cost_usd,
+                "cached": response.cached,
+                "finish_reason": response.finish_reason,
+            },
+        )
+        self._recorder.record_llm_call(
+            self._run_instance_id,
+            step_index,
+            messages=messages,
+            response_content=response.message.content,
+            tool_calls=[tc.model_dump(mode="json") for tc in response.tool_calls],
+            usage=response.usage,
+            cost_usd=response.cost_usd,
+            finish_reason=response.finish_reason,
+            latency_ms=response.latency_ms,
+            cached=response.cached,
+        )
+
+    def _record_tool(
+        self,
+        step_index: int,
+        *,
+        tool_name: str,
+        arguments: dict[str, object],
+        ok: bool,
+        output: str,
+        error: str | None,
+    ) -> None:
+        if self._recorder is None or self._run_instance_id is None:
+            return
+        self._recorder.record_step(
+            self._run_instance_id,
+            step_index,
+            "tool",
+            {"name": tool_name, "ok": ok},
+        )
+        self._recorder.record_tool_call(
+            self._run_instance_id,
+            step_index,
+            tool_name=tool_name,
+            arguments=dict(arguments),
+            ok=ok,
+            output=output,
+            error=error,
+        )
 
     def _finish(
         self,
