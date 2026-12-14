@@ -18,7 +18,7 @@ MIN_CONFIG = FIXTURES / "experiment_min.yaml"
 REORDERED_CONFIG = FIXTURES / "experiment_reordered.yaml"
 
 # Pinned under CPython's stdlib json. Bump schema_version if this changes.
-GOLDEN_HASH = "sha256:9a60891458166ac7cc7168ca13e613e6a536dcd1816d5bb9d0e9b6fa311ff0a4"
+GOLDEN_HASH = "sha256:f061932ff0494e4ce3c82088455fa667d673d7c93f4793f07d7d390dff412175"
 
 
 def test_reordered_keys_and_comments_hash_identically() -> None:

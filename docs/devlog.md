@@ -1,5 +1,74 @@
 # Devlog
 
+## 2026-12-15 — M5 single-agent baseline
+
+- Added `src/sweagent_lab/agent/` with `ReActAgent`, `AgentResult`, context
+  compression, and `prompts/react_v1.md` (explore → minimal edit → test →
+  submit).
+- Budget guards from `BudgetConfig`; malformed tool-call retry cap; patch via
+  `sandbox.get_diff()` on termination.
+- Acceptance: `tests/test_agent_react.py::test_react_e2e_produces_patch`
+  (FakeLLMClient + FakeSandbox). Live 2-instance smoke is skip-gated
+  (`@pytest.mark.live` + `@pytest.mark.docker`).
+- Traces are in-memory on `AgentResult` until M6 TraceRecorder.
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 64 source files
+make test       # exit 0; 63 passed, 6 deselected
+```
+
+## 2026-12-15 — M4 LLM layer
+
+- Added `src/sweagent_lab/llm/` with `LLMClient`, `OpenAILLMClient`,
+  `FakeLLMClient`, disk cache, retry/backoff, and `compute_cost_usd`.
+- Live provider in M4: OpenAI only. Gemini/Anthropic factory paths raise
+  `NotImplementedError`.
+- Cost table: required `input_usd_per_1m_tokens` /
+  `output_usd_per_1m_tokens` on `ModelConfig` (hashed). Fixtures + golden hash
+  updated to
+  `sha256:f061932ff0494e4ce3c82088455fa667d673d7c93f4793f07d7d390dff412175`.
+- Trace seam: optional `on_call` callback only (Postgres TraceRecorder is M6).
+- Dependency: `openai` (pinned via uv).
+
+### Acceptance criteria evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| Retry / backoff | `tests/test_llm_retry.py` (injected sleeper, flaky transport) |
+| Cache hit/miss | `tests/test_llm_cache.py` |
+| Cost math | `tests/test_llm_pricing.py` + cache cost assertion |
+| FakeLLMClient scripting | `tests/test_llm_fake.py` |
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 56 source files
+make test       # exit 0; 57 passed, 5 deselected
+```
+
+## 2026-12-15 — M3 tool layer
+
+- Added `src/sweagent_lab/tools/` with `Tool` / `ToolResult`, `ToolLimits`,
+  `ToolRegistry`, `build_default_registry`, and nine sandbox-backed tools.
+- Spec defaults: single `grep` tool; char truncation (not tokens);
+  `run_tests(command=...)` only (no gold test lists); `edit_file` requires
+  exactly one `old_str` match; `submit` returns diff + `submitted=true`.
+- No `ExperimentConfig` / hash schema change (`ToolLimits` is non-hashed).
+- Offline coverage via `tests/fake_sandbox.py`; leakage AST guard in
+  `tests/test_tools_leakage.py`; docker smoke in `tests/test_tools_docker.py`.
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 40 source files
+make test       # exit 0; 44 passed, 4 deselected
+```
+
 ## 2026-12-12 — M2 sandbox
 
 - Added `src/sweagent_lab/sandbox/` with `Sandbox` protocol, `ExecResult`,

@@ -106,6 +106,8 @@ def test_resolve_instances_uses_config_order() -> None:
                 "model_id": "gpt-test",
                 "temperature": 0.0,
                 "max_output_tokens": 128,
+                "input_usd_per_1m_tokens": 0.15,
+                "output_usd_per_1m_tokens": 0.6,
             },
             "prompt_version": "react_v1",
             "dataset": {

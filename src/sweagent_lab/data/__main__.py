@@ -71,6 +71,8 @@ def freeze_subset(
                 "model_id": "REPLACE_ME",
                 "temperature": 0.0,
                 "max_output_tokens": 4096,
+                "input_usd_per_1m_tokens": 0.0,
+                "output_usd_per_1m_tokens": 0.0,
             },
             "prompt_version": "react_v1",
             "dataset": {

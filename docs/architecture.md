@@ -1,7 +1,7 @@
 # Architecture
 
-Public protocols still unpublished: `LLMClient`, `Tool`, `Agent`, `TraceRecorder`.
-`Sandbox` is published with M2.
+Public protocols still unpublished: `TraceRecorder`.
+`Sandbox` (M2), `Tool` (M3), `LLMClient` (M4), and `Agent` (M5) are published.
 
 ## Packages
 
@@ -10,19 +10,23 @@ src/sweagent_lab/
   config/     experiment identity, runtime settings, config hash
   data/       SWE-bench loader, Instance / AgentTask, subset freeze
   sandbox/    Sandbox protocol, DockerSandbox, SWE-bench image naming
+  tools/      Tool protocol, registry, nine sandbox-backed tools
+  llm/        LLMClient, OpenAI + Fake clients, cache, retry, pricing
+  agent/      ReActAgent, budgets, context truncation, prompts
   eval/       M7 runner. Currently validates a config and prints its hash
   analysis/   M9 reports. Currently validates a config and prints its hash
 ```
 
-Planned and not yet created: `tools/`, `llm/`, `agent/`, `tracing/`, `db/`,
-`api/`. Phase 2 reuses the tool layer and the LLM layer verbatim.
+Planned and not yet created: `tracing/`, `db/`, `api/`.
+Phase 2 reuses the tool layer and the LLM layer verbatim.
 
 ## Experiment config vs runtime config
 
 `ExperimentConfig` is the hashed identity of a run: schema version, name, seed,
-model provider and id, temperature, max output tokens, prompt version, dataset
-name, subset seed, ordered instance ids, and budgets (steps, USD, wall time).
-There are no defaults. A missing key is a validation error.
+model provider and id, temperature, max output tokens, input/output USD per 1M
+tokens, prompt version, dataset name, subset seed, ordered instance ids, and
+budgets (steps, USD, wall time). There are no defaults. A missing key is a
+validation error.
 
 `RuntimeConfig` comes from the environment and an optional `.env`: database
 URL, provider API keys, cache directory, output directory, and parallelism.
@@ -68,6 +72,43 @@ and budget placeholders are chosen.
 
 Docker integration tests are `@pytest.mark.docker` (`make test-docker`).
 
+## Tools
+
+`build_default_registry(sandbox)` registers nine tools that call only the
+`Sandbox` protocol and return `ToolResult(ok, output, error, truncated)` —
+they never raise into the agent loop:
+
+`read_file`, `edit_file` (exact unique `str_replace`), `create_file`,
+`list_dir`, `grep`, `run_command`, `run_tests`, `git_diff`, `submit`.
+
+`ToolLimits` (not hashed): default `max_output_chars=20000` with marker
+`...[truncated]...`; command/test timeouts. `run_tests` takes an agent-supplied
+command and never reads gold `FAIL_TO_PASS` / `PASS_TO_PASS`. `list_schemas()`
+emits OpenAI function-calling JSON for M4.
+
+Offline tests use `tests/fake_sandbox.py` (temp git repo). Docker smoke is
+`tests/test_tools_docker.py` (`@pytest.mark.docker`).
+
+## LLM
+
+`LLMClient.complete(messages, tools=...)` returns `LLMResponse` with usage,
+`cost_usd`, latency, optional `tool_calls`, and `cached`. Live path in M4 is
+OpenAI only (`build_llm_client`); Gemini/Anthropic raise `NotImplementedError`.
+`FakeLLMClient` scripts responses for tests. Disk cache under
+`cache_dir/llm`; retry with exponential backoff on timeouts/429/5xx. Cost =
+usage × `ModelConfig` per-1M USD rates. Optional `on_call` callback is the
+trace seam until M6.
+
+## Agent
+
+`ReActAgent` loads `prompts/react_v1.md`, builds messages from `AgentTask`
+(never gold fields), and loops: LLM complete with tool schemas → dispatch
+tools → append observations. Stops on `submit`, or budget limits
+(`max_steps` / `max_usd` / `max_wall_seconds`), or a malformed-tool-call
+retry cap. Old tool observations are truncated with an explicit marker;
+system + task messages are never dropped. Final `patch` comes from
+`sandbox.get_diff()`. In-memory `AgentResult.trace` holds steps until M6.
+
 ## Config hash
 
 `schema_version` is `1` and is part of the payload. The algorithm is:
@@ -82,7 +123,8 @@ requires a new `schema_version`. The schema is provisional until the first
 real experiment config is committed.
 
 The pinned vector for `tests/fixtures/experiment_min.yaml` is
-`sha256:9a60891458166ac7cc7168ca13e613e6a536dcd1816d5bb9d0e9b6fa311ff0a4`.
+`sha256:f061932ff0494e4ce3c82088455fa667d673d7c93f4793f07d7d390dff412175`
+(updated in M4 when USD rate fields were added to `ModelConfig`).
 
 ## Leakage
 

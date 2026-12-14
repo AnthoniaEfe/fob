@@ -18,3 +18,5 @@ model:
   temperature: 0.0
   model_id: gpt-test
   provider: openai
+  output_usd_per_1m_tokens: 0.6
+  input_usd_per_1m_tokens: 0.15

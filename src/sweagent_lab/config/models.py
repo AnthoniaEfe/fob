@@ -19,6 +19,8 @@ class ModelConfig(BaseModel):
     model_id: str
     temperature: float
     max_output_tokens: int
+    input_usd_per_1m_tokens: float
+    output_usd_per_1m_tokens: float
 
 
 class DatasetConfig(BaseModel):

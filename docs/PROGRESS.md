@@ -2,63 +2,39 @@
 
 ## Current
 
-M2 Sandbox is implemented. Full docker acceptance on 2 real instances was
-**not** verified on this machine (Docker engine missing; tests skipped).
-M3 has not started.
+M5 Single-agent baseline is complete. M6 has not started.
 
-## M2 evidence (2026-12-12)
-
-- `make setup` exited 0
-- `make lint` exited 0
-- `make typecheck` exited 0 (`mypy --strict`, 25 source files)
-- `make test` exited 0 (`30 passed, 3 deselected`)
-- `make test-docker` exited 0 (`2 skipped` — `docker_available()` is false)
-
-Acceptance mapping:
-
-1. API + limits + cleanup: covered by `tests/test_sandbox_unit.py`
-2. Two real instances (`django__django-11099`, `sympy__sympy-20590`): test code
-   in `tests/test_sandbox_docker.py`; not executed without Docker
-
-## M1 evidence (2026-12-12)
-
-Local commands after `make setup` (exit 0), CPython 3.11.18, `datasets==5.2.0`:
+## M5 evidence (2026-12-15)
 
 - `make lint` exited 0
-- `make typecheck` exited 0 (`mypy --strict`, no issues in 17 source files)
-- `make test` exited 0 (`26 passed, 1 deselected` — network marker)
-- Leakage tests: `tests/test_leakage_guard.py` (keys-only + no gold markers)
-- `make run-eval CONFIG=tests/fixtures/experiment_min.yaml` printed
-  `sha256:9a60891458166ac7cc7168ca13e613e6a536dcd1816d5bb9d0e9b6fa311ff0a4`
+- `make typecheck` exited 0 (`mypy --strict`, 64 source files)
+- `make test` exited 0 (`63 passed, 6 deselected`)
 
-No baseline experiment YAML committed. Dataset/size/model/budget placeholders
-remain open.
+Acceptance:
 
-## M0 evidence (2026-12-10)
+1. E2E FakeLLMClient produces a patch — `tests/test_agent_react.py::test_react_e2e_produces_patch` (passed)
+2. Live smoke on 2 instances — test hook present (`live`+`docker`); skipped without Docker/API key (not auto-run)
 
-Local commands, uv 0.13.13, CPython 3.11.18:
+Also covered: max_steps termination, malformed args recovery, no-tool-call cap,
+context truncation (`tests/test_agent_context.py`).
 
-- `make setup` exited 0
-- `make lint` exited 0 (ruff check passed; 15 files already formatted)
-- `make typecheck` exited 0 (`mypy --strict`, no issues in 10 source files)
-- `make test` exited 0 (11 passed)
+## M4 evidence (2026-12-15)
 
-`make run-eval` and `make report` without `CONFIG` exited 2. With the min
-fixture they printed
-`sha256:9a60891458166ac7cc7168ca13e613e6a536dcd1816d5bb9d0e9b6fa311ff0a4`
-and exited 0.
-
-GitHub Actions has not run from this machine. The workflow is
-`.github/workflows/ci.yml`.
+- `make lint` exited 0
+- `make typecheck` exited 0 (`mypy --strict`, 56 source files)
+- `make test` exited 0 (`57 passed, 5 deselected`)
+- Acceptance: retry / cache / cost / FakeLLMClient scripting tests passed
+- Config golden hash:
+  `sha256:f061932ff0494e4ce3c82088455fa667d673d7c93f4793f07d7d390dff412175`
 
 ## Milestones
 
 - M0 Scaffolding: done
 - M1 Data layer and leakage guard: done
 - M2 Sandbox: implemented; docker integration pending machine with Docker
-- M3 Tool layer: not started
-- M4 LLM layer: not started
-- M5 Single-agent baseline: not started
+- M3 Tool layer: done
+- M4 LLM layer: done
+- M5 Single-agent baseline: done
 - M6 Tracing and storage: not started
 - M7 Evaluation harness: not started
 - M8 FastAPI service: not started

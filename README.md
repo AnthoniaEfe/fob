@@ -1,9 +1,10 @@
 # sweagent-lab
 
 Phase 1 foundation for measuring a single-agent baseline on SWE-bench.
-Milestones through M2: packaging, CI, Postgres compose, config hash, SWE-bench
-load/subset APIs, leakage guard, and `DockerSandbox`. It does not yet run an
-agent or score patches.
+Milestones through M5: packaging, CI, Postgres compose, config hash, SWE-bench
+load/subset APIs, leakage guard, `DockerSandbox`, tools, LLM client, and the
+`ReActAgent` baseline. It does not yet persist traces to Postgres or score
+patches with the official harness.
 
 ## Prerequisites
 

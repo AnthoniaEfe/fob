@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Protocol, runtime_checkable
+from types import TracebackType
+from typing import Protocol, Self, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict
 
@@ -43,14 +44,14 @@ class Sandbox(Protocol):
     def stop(self) -> None:
         """Stop and remove the workspace. Idempotent."""
 
-    def __enter__(self) -> Sandbox:
+    def __enter__(self) -> Self:
         """Return self for ``with`` usage. Caller still invokes ``start``."""
 
     def __exit__(
         self,
         exc_type: type[BaseException] | None,
         exc: BaseException | None,
-        tb: object,
+        tb: TracebackType | None,
     ) -> None:
         """Always call ``stop`` on exit."""
 
