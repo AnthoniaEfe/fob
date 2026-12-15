@@ -1,0 +1,26 @@
+---
+description: Orchestration, roles, budgets, and ablatability
+globs: src/sweagent_lab/orchestration/**,src/sweagent_lab/agents/**,src/sweagent_lab/agent/**
+alwaysApply: false
+---
+
+- Orchestration sits behind an `Orchestrator` Protocol: `run(task, sandbox, budget, config) -> RunResult`.
+  LangGraph is one implementation, imported ONLY inside `orchestration/langgraph_impl/`.
+  Agent and role code must not import langgraph or langchain.
+- Coordinator is deterministic graph logic (conditional edges on typed state). It makes ZERO
+  LLM calls by default. An optional `llm_router` mode exists only as an ablation variant.
+- Roles: Planner, Researcher, Developer, Tester, Reviewer. Each role = system prompt (versioned
+  file) + allowed toolset + input/output Pydantic schemas + optional model override.
+- Inter-agent communication uses typed messages/state (Pydantic). Handoffs are structured
+  summaries, not full transcripts. Raw tool output never crosses roles unless explicitly stored
+  in shared memory and retrieved by key.
+- One `SharedBudget` object per instance, charged by the single `LLMClient` wrapper. Any role
+  call that would exceed budget is refused and the run terminates with a recorded reason.
+- Loop caps are config values: max plan revisions, max dev-test iterations, max review rounds.
+  Every loop exit records its reason (success, cap, budget, error).
+- Role toolsets are least-privilege (e.g. Researcher and Reviewer have no edit tools;
+  Tester can only create/modify test files).
+- Retry with error feedback: failures feed a structured error summary back to the role, capped.
+- All behavior toggles live in the `VariantConfig` model; no behavior is switched by env vars
+  or code edits.
+- Checkpointing: graph state persisted per node (Postgres checkpointer); runs are resumable.
