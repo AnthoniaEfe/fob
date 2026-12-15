@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 from types import TracebackType
 
 from sweagent_lab.data.models import Instance
+from sweagent_lab.sandbox.host_exec import prefer_login_free_bash, run_confined
 from sweagent_lab.sandbox.paths import resolve_workspace_path
 from sweagent_lab.sandbox.protocol import (
     ExecResult,
@@ -20,7 +20,11 @@ WORKSPACE_NAME = "testbed"
 
 
 class OfflineSandbox:
-    """Sandbox over a temporary git repo. Implements the Sandbox protocol."""
+    """Sandbox over a temporary git repo. Implements the Sandbox protocol.
+
+    Shell and setup commands run under :func:`run_confined` (scrubbed env +
+    OS filesystem jail). Fail-closed if the platform jail is unavailable.
+    """
 
     def __init__(self, root: Path) -> None:
         self._root = root
@@ -67,32 +71,10 @@ class OfflineSandbox:
     def exec(self, cmd: str | Sequence[str], *, timeout: float) -> ExecResult:
         self._require_started()
         if isinstance(cmd, str):
-            argv: list[str] = ["bash", "-lc", cmd]
+            argv: list[str] = prefer_login_free_bash(["bash", "-lc", cmd])
         else:
-            argv = list(cmd)
-        try:
-            completed = subprocess.run(
-                argv,
-                cwd=self._workspace,
-                capture_output=True,
-                timeout=timeout,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as exc:
-            stdout = (exc.stdout or b"").decode("utf-8", errors="replace")
-            stderr = (exc.stderr or b"").decode("utf-8", errors="replace")
-            return ExecResult(
-                exit_code=124,
-                stdout=stdout,
-                stderr=stderr or "timed out",
-                timed_out=True,
-            )
-        return ExecResult(
-            exit_code=int(completed.returncode),
-            stdout=completed.stdout.decode("utf-8", errors="replace"),
-            stderr=completed.stderr.decode("utf-8", errors="replace"),
-            timed_out=False,
-        )
+            argv = prefer_login_free_bash(list(cmd))
+        return run_confined(argv, cwd=self._workspace, timeout=timeout)
 
     def read_file(self, path: str) -> bytes:
         self._require_started()
@@ -112,21 +94,19 @@ class OfflineSandbox:
         self._require_started()
         self._run_host(["git", "add", "-A"], cwd=self._workspace)
         try:
-            completed = subprocess.run(
+            result = run_confined(
                 ["git", "diff", "--cached", "--binary"],
                 cwd=self._workspace,
-                capture_output=True,
-                check=False,
+                timeout=60.0,
             )
-            if completed.returncode != 0:
-                raise SandboxError(completed.stderr.decode("utf-8", errors="replace"))
-            return completed.stdout.decode("utf-8", errors="replace")
+            if result.exit_code != 0:
+                raise SandboxError(result.stderr)
+            return result.stdout
         finally:
-            subprocess.run(
+            run_confined(
                 ["git", "reset", "HEAD", "--quiet"],
                 cwd=self._workspace,
-                capture_output=True,
-                check=False,
+                timeout=60.0,
             )
 
     def stop(self) -> None:
@@ -149,7 +129,6 @@ class OfflineSandbox:
 
     @staticmethod
     def _run_host(argv: list[str], *, cwd: Path) -> None:
-        completed = subprocess.run(argv, cwd=cwd, capture_output=True, check=False)
-        if completed.returncode != 0:
-            err = completed.stderr.decode("utf-8", errors="replace")
-            raise SandboxError(f"{' '.join(argv)} failed: {err}")
+        result = run_confined(argv, cwd=cwd, timeout=120.0)
+        if result.exit_code != 0:
+            raise SandboxError(f"{' '.join(argv)} failed: {result.stderr}")

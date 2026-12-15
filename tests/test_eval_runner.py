@@ -8,9 +8,10 @@ from pathlib import Path
 from sweagent_lab.config.loader import load_experiment
 from sweagent_lab.config.models import RuntimeConfig
 from sweagent_lab.db.session import create_engine_from_url, create_session_factory, init_db
-from sweagent_lab.eval.harness import FakeHarness
+from sweagent_lab.eval.harness import FakeHarness, UnlabeledHarness
 from sweagent_lab.eval.predictions import read_predictions_jsonl
 from sweagent_lab.eval.runner import run_evaluation
+from sweagent_lab.eval.types import Prediction
 from sweagent_lab.tracing.jsonl import JsonlTraceRecorder
 from sweagent_lab.tracing.postgres import PostgresTraceRecorder
 
@@ -33,7 +34,6 @@ def test_offline_eval_writes_metrics_and_predictions(tmp_path: Path) -> None:
         recorder=recorder,
         mode="offline",
         instances_json=Path("tests/fixtures/pilot_5.json"),
-        harness=FakeHarness(),
         max_workers=1,
     )
 
@@ -57,15 +57,50 @@ def test_offline_eval_writes_metrics_and_predictions(tmp_path: Path) -> None:
         assert "instance_id" in pred.to_dict()
         assert "model_patch" in pred.to_dict()
 
-    # FakeHarness: non-empty patches resolve. Offline LLM edits README → patch non-empty.
-    assert result.metrics.n_resolved == 5
-    assert abs(result.metrics.resolve_rate - 1.0) < 1e-9
+    # UnlabeledHarness: no research resolve labels from offline smoke.
+    assert result.metrics.n_resolved == 0
+    assert abs(result.metrics.resolve_rate - 0.0) < 1e-9
 
     rebuilt = recorder.reconstruct(result.run_id)
     assert rebuilt.status == "completed"
     for inst in rebuilt.instances:
-        assert inst.get("resolved") is True
+        assert inst.get("resolved") is None
         assert inst.get("harness_log")
+
+
+def test_fake_harness_does_not_set_resolved(tmp_path: Path) -> None:
+    results = FakeHarness().evaluate(
+        [
+            Prediction(
+                instance_id="x",
+                model_name_or_path="m",
+                model_patch="diff --git a/f b/f\n",
+            )
+        ],
+        run_id="r",
+        dataset_name="swebench_lite",
+        output_dir=tmp_path / "harness",
+    )
+    assert len(results) == 1
+    assert results[0].resolved is None
+    assert results[0].meta.get("smoke_nonempty_patch") is True
+
+
+def test_unlabeled_harness_leaves_resolved_none(tmp_path: Path) -> None:
+    results = UnlabeledHarness().evaluate(
+        [
+            Prediction(
+                instance_id="x",
+                model_name_or_path="m",
+                model_patch="patch",
+            )
+        ],
+        run_id="r",
+        dataset_name="swebench_lite",
+        output_dir=tmp_path / "harness",
+    )
+    assert results[0].resolved is None
+    assert results[0].meta.get("backend") == "unlabeled"
 
 
 def test_eval_resume_skips_completed(tmp_path: Path) -> None:

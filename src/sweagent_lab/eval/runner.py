@@ -10,13 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sweagent_lab.agent.react import ReActAgent
 from sweagent_lab.config.hashing import config_hash
 from sweagent_lab.config.models import ExperimentConfig, RuntimeConfig
 from sweagent_lab.data.loader import resolve_instances
 from sweagent_lab.data.models import Instance, to_agent_task
 from sweagent_lab.eval.gitinfo import current_git_sha
-from sweagent_lab.eval.harness import FakeHarness, Harness, OfficialHarness
+from sweagent_lab.eval.harness import Harness, OfficialHarness, UnlabeledHarness
 from sweagent_lab.eval.metrics import compute_metrics
 from sweagent_lab.eval.predictions import write_predictions_jsonl
 from sweagent_lab.eval.report import write_metrics_reports
@@ -26,13 +25,15 @@ from sweagent_lab.eval.types import (
     MetricsReport,
     Prediction,
 )
+from sweagent_lab.experiments.variant import single_variant
 from sweagent_lab.llm.factory import build_llm_client
 from sweagent_lab.llm.fake import FakeLLMClient
 from sweagent_lab.llm.protocol import LLMClient
 from sweagent_lab.llm.types import ChatMessage, LLMResponse, TokenUsage, ToolCallRequest
+from sweagent_lab.orchestration.budget import SharedBudget
+from sweagent_lab.orchestration.single import SingleAgentOrchestrator
 from sweagent_lab.sandbox.docker import DockerSandbox
 from sweagent_lab.sandbox.protocol import Sandbox
-from sweagent_lab.tools.factory import build_default_registry
 from sweagent_lab.tracing.protocol import RunStart, TraceRecorder
 from sweagent_lab.tracing.record import finish_from_agent_result
 
@@ -135,18 +136,20 @@ def _run_one_instance(
     try:
         sandbox.start(instance)
         llm = llm_factory()
-        tools = build_default_registry(sandbox)
-        agent = ReActAgent(
+        orch = SingleAgentOrchestrator(
             llm=llm,
-            sandbox=sandbox,
-            tools=tools,
-            budget=experiment.budget,
             prompt_version=experiment.prompt_version,
             recorder=recorder,
             run_instance_id=ri_id,
         )
-        result = agent.run(to_agent_task(instance))
-        finish_from_agent_result(recorder, ri_id, result)
+        budget = SharedBudget.from_budget_config(experiment.budget)
+        run_result = orch.run(
+            to_agent_task(instance),
+            sandbox,
+            budget,
+            single_variant(),
+        )
+        finish_from_agent_result(recorder, ri_id, run_result.to_agent_result())
     except Exception as exc:
         finish_from_agent_result(
             recorder,
@@ -353,7 +356,7 @@ def run_evaluation(
     write_predictions_jsonl(preds_path, predictions)
 
     if harness is None:
-        harness = FakeHarness() if mode == "offline" else OfficialHarness(max_workers=workers)
+        harness = UnlabeledHarness() if mode == "offline" else OfficialHarness(max_workers=workers)
     harness_dir = out / "harness"
     harness_results = harness.evaluate(
         predictions,

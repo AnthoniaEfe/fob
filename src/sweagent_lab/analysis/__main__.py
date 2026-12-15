@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from sweagent_lab.analysis.aggregate import pool_reports
-from sweagent_lab.analysis.discover import discover_runs
+from sweagent_lab.analysis.discover import DiscoverError, discover_runs
 from sweagent_lab.analysis.load_metrics import metrics_from_recorder, unresolved_rows
 from sweagent_lab.analysis.report import write_report_bundle
 from sweagent_lab.config.hashing import config_hash
@@ -56,8 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--recorder",
         choices=("jsonl", "sql"),
-        default="jsonl",
-        help="Trace backend used when the runs were recorded.",
+        default="sql",
+        help="Trace backend used when the runs were recorded (default: sql / DB).",
     )
     parser.add_argument(
         "--run-id",
@@ -92,10 +92,14 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
     else:
-        discovered = discover_runs(
-            runtime.output_dir,
-            experiment_name=experiment.name,
-        )
+        try:
+            discovered = discover_runs(
+                runtime.output_dir,
+                experiment_name=experiment.name,
+            )
+        except DiscoverError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
         if not discovered:
             print(
                 f"no runs found under {runtime.output_dir}/{experiment.name}/; "
@@ -115,7 +119,13 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 )
             except KeyError as exc:
-                print(f"skip {item.run_id}: {exc}", file=sys.stderr)
+                # Fail closed: never silently drop a discovered run from the report.
+                print(
+                    f"error: cannot reconstruct run_id={item.run_id} "
+                    f"(meta={item.meta_path}): {exc}",
+                    file=sys.stderr,
+                )
+                return 2
 
     if not reports:
         print("no reconstructable runs", file=sys.stderr)

@@ -1,0 +1,11 @@
+# Phase 2 single-agent control variant. Immutable once used in a run.
+schema_version: 1
+name: single
+topology: single
+roles_enabled:
+  - single
+toolset_profile: least_privilege
+routing_mode: rule
+max_plan_revisions: 2
+max_dev_test_iters: 3
+max_review_rounds: 2

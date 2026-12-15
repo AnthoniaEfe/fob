@@ -72,7 +72,12 @@ def _tar_bytes(filename: str, content: bytes) -> bytes:
     return buffer.getvalue()
 
 
-def test_mocked_lifecycle_exec_write_diff_cleanup() -> None:
+def test_mocked_lifecycle_exec_write_diff_cleanup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    planted = "sk-host-key-must-not-reach-container"
+    monkeypatch.setenv("OPENAI_API_KEY", planted)
+
     instance = _instance()
     container = MagicMock()
     container.status = "running"
@@ -98,10 +103,50 @@ def test_mocked_lifecycle_exec_write_diff_cleanup() -> None:
     create_kwargs = client.containers.create.call_args.kwargs
     assert create_kwargs["network_mode"] == "none"
     assert create_kwargs["working_dir"] == "/testbed"
+    assert create_kwargs["environment"] == {}
+    assert planted not in str(create_kwargs.values())
     assert "mem_limit" in create_kwargs
+
+    agent_exec_calls = [
+        call
+        for call in container.exec_run.call_args_list
+        if "echo hi" in " ".join(str(a) for a in call.args)
+        or (
+            call.args
+            and isinstance(call.args[0], list)
+            and any("echo hi" in str(part) for part in call.args[0])
+        )
+    ]
+    assert agent_exec_calls
+    for call in agent_exec_calls:
+        assert call.kwargs.get("environment") == {}
+
     container.stop.assert_called()
     container.remove.assert_called()
     assert sandbox._container is None
+
+
+def test_docker_exec_passes_empty_environment() -> None:
+    """Agent-facing exec_run must not inject host env."""
+    instance = _instance()
+    container = MagicMock()
+    container.status = "running"
+    container.exec_run.side_effect = _exec_side_effect(instance.base_commit)
+    client = MagicMock()
+    client.containers.create.return_value = container
+
+    sandbox = DockerSandbox(client=client, pull=False)
+    sandbox.start(instance)
+    sandbox.exec("echo hi", timeout=5.0)
+
+    echo_calls = [
+        c
+        for c in container.exec_run.call_args_list
+        if c.args and isinstance(c.args[0], list) and any("echo hi" in str(p) for p in c.args[0])
+    ]
+    assert echo_calls
+    assert echo_calls[0].kwargs["environment"] == {}
+    sandbox.stop()
 
 
 def _exec_side_effect(base_commit: str) -> Any:

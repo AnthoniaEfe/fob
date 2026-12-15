@@ -1,7 +1,7 @@
 # Architecture
 
 Public protocols: `Sandbox` (M2), `Tool` (M3), `LLMClient` (M4), `Agent` (M5),
-`TraceRecorder` (M6). FastAPI (`api/`) is M8.
+`TraceRecorder` (M6), `Orchestrator` (P2-M0). FastAPI (`api/`) is M8.
 
 ## Packages
 
@@ -18,6 +18,8 @@ src/sweagent_lab/
   eval/       runner, predictions export, harness adapters, metrics/report
   api/        FastAPI: submit/list/inspect runs (background worker)
   analysis/   regenerate baseline report + failure CSV from traces
+  orchestration/  Orchestrator Protocol, SharedBudget, SingleAgentOrchestrator
+  experiments/    VariantConfig (Phase 2 ablations; P2-M0: single only)
 ```
 
 Phase 2 reuses the tool layer and the LLM layer verbatim.
@@ -130,7 +132,7 @@ call totals (`make migrate` applies Alembic to `RuntimeConfig.database_url`).
 instance (ThreadPoolExecutor parallelism), exports SWE-bench predictions
 JSONL, invokes a `Harness`, stores resolve labels, and writes `metrics.json`
 + `metrics.md` under `outputs/<name>/<hash12>/seed_<n>/`. Default `--mode
-offline` uses FakeLLM + OfflineSandbox + FakeHarness + optional
+offline` uses FakeLLM + OfflineSandbox + UnlabeledHarness + optional
 `--instances-json`. `--mode live` uses DockerSandbox + provider LLM +
 `OfficialHarness`. Runs resume via `run_meta.json` (skip completed IDs).
 Bootstrap CIs: 10 000 resamples, seed 0, percentile method.
@@ -141,10 +143,18 @@ Bootstrap CIs: 10 000 resamples, seed 0, percentile method.
 frozen `ExperimentConfig`, registers a trace run, enqueues a background worker
 job, and returns `202` with `run_id`. `GET /runs/{id}` returns status and
 aggregate metrics when complete; `GET /runs/{id}/instances/{iid}` returns the
-reconstructed instance trace. Default recorder is JSONL under
+reconstructed instance trace. API default recorder is JSONL under
 `output_dir/_api_traces`; production with a Postgres `DATABASE_URL` uses
-`PostgresTraceRecorder`. Serve: `make serve-api` or
-`python -m sweagent_lab.api`.
+`PostgresTraceRecorder`. Eval/report CLIs default to `--recorder sql` (DB).
+Serve: `make serve-api` or `python -m sweagent_lab.api`.
+
+## Orchestration (P2-M0)
+
+`SingleAgentOrchestrator` implements `Orchestrator.run(task, sandbox, budget,
+config)` and wraps `ReActAgent`. Traces carry `agent_role` / `graph_node`
+(defaults `single` / `single_agent`). `SharedBudget` tracks matched per-instance
+ceilings; `VariantConfig` is hashed separately from Phase 1 `ExperimentConfig`.
+LangGraph imports are reserved for `orchestration/langgraph_impl/` (later).
 
 ## Baseline report (M9)
 

@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from sweagent_lab.db.models import EvalResult, LLMCall, Run, RunInstance, Step, ToolCall
 from sweagent_lab.llm.types import ChatMessage, TokenUsage
 from sweagent_lab.tracing.protocol import (
+    DEFAULT_AGENT_ROLE,
+    DEFAULT_GRAPH_NODE,
     InstanceSummary,
     ReconstructedRun,
     RunStart,
@@ -38,6 +40,7 @@ class PostgresTraceRecorder:
                     git_sha=info.git_sha,
                     status="running",
                     meta=info.meta,
+                    variant_config_hash=info.variant_config_hash,
                 )
             )
             session.commit()
@@ -63,6 +66,9 @@ class PostgresTraceRecorder:
         step_index: int,
         kind: str,
         detail: dict[str, Any],
+        *,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         with self._sessions() as session:
             session.add(
@@ -72,6 +78,8 @@ class PostgresTraceRecorder:
                     step_index=step_index,
                     kind=kind,
                     detail=detail,
+                    agent_role=agent_role,
+                    graph_node=graph_node,
                 )
             )
             session.commit()
@@ -89,6 +97,8 @@ class PostgresTraceRecorder:
         finish_reason: str | None,
         latency_ms: float,
         cached: bool,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         with self._sessions() as session:
             session.add(
@@ -107,6 +117,8 @@ class PostgresTraceRecorder:
                         "content": response_content,
                         "tool_calls": tool_calls,
                     },
+                    agent_role=agent_role,
+                    graph_node=graph_node,
                 )
             )
             session.commit()
@@ -121,6 +133,8 @@ class PostgresTraceRecorder:
         ok: bool,
         output: str,
         error: str | None,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         with self._sessions() as session:
             session.add(
@@ -133,6 +147,8 @@ class PostgresTraceRecorder:
                     ok=1 if ok else 0,
                     output=output,
                     error=error,
+                    agent_role=agent_role,
+                    graph_node=graph_node,
                 )
             )
             session.commit()
@@ -246,6 +262,8 @@ class PostgresTraceRecorder:
                                 "step_index": s.step_index,
                                 "kind": s.kind,
                                 "detail": s.detail,
+                                "agent_role": s.agent_role,
+                                "graph_node": s.graph_node,
                             }
                             for s in steps
                         ],
@@ -260,6 +278,8 @@ class PostgresTraceRecorder:
                                 "finish_reason": c.finish_reason,
                                 "messages": c.messages,
                                 "response": c.response,
+                                "agent_role": c.agent_role,
+                                "graph_node": c.graph_node,
                             }
                             for c in llm_calls
                         ],
@@ -271,6 +291,8 @@ class PostgresTraceRecorder:
                                 "ok": bool(t.ok),
                                 "output": t.output,
                                 "error": t.error,
+                                "agent_role": t.agent_role,
+                                "graph_node": t.graph_node,
                             }
                             for t in tool_calls
                         ],

@@ -44,12 +44,17 @@ Offline 5-instance × 3-seed pilot and regenerable report (no Docker/API):
 
 ```sh
 make setup && make lint && make test \
+  && make db-up && make migrate \
   && make run-baseline CONFIG=configs/experiments/baseline_v1.yaml SEEDS="0 1 2" \
   && make report CONFIG=configs/experiments/baseline_v1.yaml
 ```
 
+Eval/report default to `--recorder sql` (Postgres via `DATABASE_URL`). Opt into
+JSONL with `RECORDER=jsonl`. For a local sqlite DB instead of Docker Postgres,
+set `DATABASE_URL=sqlite:///outputs/pilot.db` before `run-baseline` / `report`.
+
 This writes per-seed metrics under `outputs/baseline_v1/`, regenerates
-`docs/baseline_report.md` (+ JSON sidecar) from stored traces, and writes
+`docs/baseline_report.md` (+ JSON sidecar) from the DB, and writes
 `outputs/baseline_v1/failures.csv`. Re-run `make report` anytime; do not
 hand-edit numbers in the report.
 

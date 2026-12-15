@@ -16,7 +16,7 @@ from sweagent_lab.sandbox.protocol import Sandbox
 from sweagent_lab.tools.limits import ToolLimits
 from sweagent_lab.tools.protocol import ToolResult
 from sweagent_lab.tools.registry import ToolRegistry
-from sweagent_lab.tracing.protocol import TraceRecorder
+from sweagent_lab.tracing.protocol import DEFAULT_AGENT_ROLE, DEFAULT_GRAPH_NODE, TraceRecorder
 
 
 class ReActAgent:
@@ -35,6 +35,8 @@ class ReActAgent:
         tool_limits: ToolLimits | None = None,
         recorder: TraceRecorder | None = None,
         run_instance_id: str | None = None,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         del tool_limits  # tools already constructed with limits; kept for API symmetry
         self._llm = llm
@@ -46,6 +48,8 @@ class ReActAgent:
         self._malformed_retries = malformed_tool_call_retries
         self._recorder = recorder
         self._run_instance_id = run_instance_id
+        self._agent_role = agent_role
+        self._graph_node = graph_node
 
     def run(self, task: AgentTask) -> AgentResult:
         """Run the agent until submit or a budget limit."""
@@ -259,6 +263,8 @@ class ReActAgent:
                 "cached": response.cached,
                 "finish_reason": response.finish_reason,
             },
+            agent_role=self._agent_role,
+            graph_node=self._graph_node,
         )
         self._recorder.record_llm_call(
             self._run_instance_id,
@@ -271,6 +277,8 @@ class ReActAgent:
             finish_reason=response.finish_reason,
             latency_ms=response.latency_ms,
             cached=response.cached,
+            agent_role=self._agent_role,
+            graph_node=self._graph_node,
         )
 
     def _record_tool(
@@ -290,6 +298,8 @@ class ReActAgent:
             step_index,
             "tool",
             {"name": tool_name, "ok": ok},
+            agent_role=self._agent_role,
+            graph_node=self._graph_node,
         )
         self._recorder.record_tool_call(
             self._run_instance_id,
@@ -299,6 +309,8 @@ class ReActAgent:
             ok=ok,
             output=output,
             error=error,
+            agent_role=self._agent_role,
+            graph_node=self._graph_node,
         )
 
     def _finish(

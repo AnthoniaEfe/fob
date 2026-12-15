@@ -37,6 +37,7 @@ class Run(Base):
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     meta: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    variant_config_hash: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
     instances: Mapped[list[RunInstance]] = relationship(back_populates="run")
 
@@ -83,6 +84,8 @@ class Step(Base):
     step_index: Mapped[int] = mapped_column(Integer, nullable=False)
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     detail: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    agent_role: Mapped[str] = mapped_column(String(64), nullable=False, default="single")
+    graph_node: Mapped[str] = mapped_column(String(64), nullable=False, default="single_agent")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -108,6 +111,8 @@ class LLMCall(Base):
     finish_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
     messages: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     response: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    agent_role: Mapped[str] = mapped_column(String(64), nullable=False, default="single")
+    graph_node: Mapped[str] = mapped_column(String(64), nullable=False, default="single_agent")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -130,6 +135,8 @@ class ToolCall(Base):
     ok: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     output: Mapped[str | None] = mapped_column(Text, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    agent_role: Mapped[str] = mapped_column(String(64), nullable=False, default="single")
+    graph_node: Mapped[str] = mapped_column(String(64), nullable=False, default="single_agent")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

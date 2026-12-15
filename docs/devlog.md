@@ -1,5 +1,154 @@
 # Devlog
 
+## 2026-12-16 — P2-M1 multi-agent core abstractions
+
+- Added `agents/`: `Role` Protocol, handoff/plan/context/test/review schemas,
+  least-privilege `toolsets`, `resolve_role_model`, `RoleAccounting`.
+- Added `orchestration/state.py` (`InstanceState` blackboard).
+- Extended `SharedBudget` (sticky refuse, `tokens_used`); `llm/budgeted.py`
+  (`BudgetedLLMClient` charges shared ledger + per-role usage).
+- Extended `VariantConfig`: `roles_enabled`, `role_models`, `toolset_profile`,
+  `routing_mode=rule`, loop-cap fields (enforced in later milestones).
+- Assumptions: blackboard slots optional until M5; no `max_tokens` ceiling on
+  `BudgetConfig` (hash-stable); Tester path rule is `path_allowed_for_tester`;
+  topology stays `single` until M2; Coordinator is not a Role.
+
+### Acceptance criteria evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| Budget enforcement across roles | `tests/test_shared_budget_roles.py` |
+| Schema validation | `tests/test_role_schemas.py` |
+| Least-privilege toolsets | `tests/test_toolset_policies.py` |
+| Per-role accounting + trace role attribution | `tests/test_role_accounting.py` |
+| Phase 1 / P2-M0 regression | full suite incl. `test_orchestrator_matches_react_agent` |
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 128 source files
+make test       # exit 0; 113 passed, 7 deselected
+```
+
+## 2026-12-16 — Discover fail-closed + SQL recorder default
+
+- `discover_runs` raises `DiscoverError` on corrupt/incomplete `run_meta.json`
+  (other-experiment incomplete meta may still be skipped when positively named).
+- Analysis CLI catches `DiscoverError` and exits 2.
+- Eval and analysis CLIs default `--recorder sql` (DB). JSONL is opt-in.
+- Assumption: research reproduction uses Postgres (`make db-up`) or an explicit
+  `DATABASE_URL` (sqlite allowed for local/CI); `RECORDER=jsonl` remains available.
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 115 source files
+make test       # exit 0; 96 passed, 7 deselected
+```
+
+## 2026-12-16 — Analysis fail-closed on unreconstructable runs
+
+- `make report` / analysis CLI no longer soft-skips discovered runs that
+  raise `KeyError` on reconstruct. Prints the run_id + meta path and exits 2.
+- Assumption: partial pooled reports hide missing seeds; fail closed instead.
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 115 source files
+make test       # exit 0; 92 passed, 7 deselected
+```
+
+## 2026-12-16 — Resolve labels only from official harness
+
+- Research-validity: offline default no longer writes FakeHarness
+  `resolved=True/False` into metrics. Added `UnlabeledHarness` (`resolved=None`).
+- `FakeHarness` kept as a test helper; smoke signal only in
+  `meta.smoke_nonempty_patch`, never as a research resolve label.
+- Live path unchanged: `OfficialHarness`.
+- Regenerated `docs/baseline_report.md` (pooled resolve_rate=0.0 unlabeled).
+- Assumption: offline FakeLLM pilots remain for agent/plumbing CI; published
+  resolve rates require `MODE=live` + official SWE-bench harness.
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 115 source files
+make test       # exit 0; 91 passed, 7 deselected
+make run-baseline CONFIG=configs/experiments/baseline_v1.yaml SEEDS="0 1 2"
+make report CONFIG=configs/experiments/baseline_v1.yaml  # pooled_resolve_rate=0.0
+```
+
+## 2026-12-16 — API keys never enter the sandbox
+
+- DockerSandbox now passes `environment={}` on `containers.create` and
+  agent-facing `exec_run` / host-timeout exec (constant `EMPTY_CONTAINER_ENV`).
+- Offline path already scrubbed via `host_exec.minimal_environ` (prior fix).
+- Unit tests assert empty env on create/exec and that a planted
+  `OPENAI_API_KEY` never appears in create kwargs.
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 115 source files
+make test       # exit 0; 89 passed, 7 deselected
+```
+
+## 2026-12-16 — OfflineSandbox shell confinement (leakage fix)
+
+- Research-validity: offline/FakeSandbox `exec` inherited host env and could
+  `cat` host gold fixtures. Fixed fail-closed via `sandbox/host_exec.py`.
+- Scrubbed env (`minimal_environ`): no host `*KEY*` / secrets; `HOME`/`TMPDIR`
+  rooted at the workspace.
+- FS jail: Darwin `sandbox-exec` seatbelt; Linux `bwrap` (CI installs
+  bubblewrap). Missing backend raises `SandboxError` (no unconfined fallback).
+- `FakeSandbox` is now an alias of `OfflineSandbox` so tests share the boundary.
+- Assumption: Docker remains the live production boundary; offline jail exists
+  so FakeLLM/real-model offline pilots cannot see gold or API keys.
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 115 source files
+make test       # exit 0; 88 passed, 7 deselected
+```
+
+## 2026-12-16 — P2-M0 freeze, seams, regression
+
+- Added `orchestration/`: `Orchestrator` Protocol, `SharedBudget`, `RunResult`,
+  `SingleAgentOrchestrator` wrapping Phase 1 `ReActAgent`.
+- Added `experiments/`: `VariantConfig` (topology=`single` only), hash helper,
+  YAML loader; `configs/variants/single.yaml`.
+- Alembic `20261216_0002`: `agent_role` / `graph_node` on steps, llm_calls,
+  tool_calls (defaults `single` / `single_agent`); `variant_config_hash` on runs.
+- TraceRecorder APIs accept role/node kwargs; ReActAgent + eval runner tag them.
+- Eval `_run_one_instance` uses `SingleAgentOrchestrator` + `SharedBudget`.
+- Assumption: `phase1-baseline` tag was not present in this clone at implement
+  time (`git tag -l phase1*` empty); freeze remains a git op for the user.
+- Live 5-instance smoke is a skip-gated hook until a real Lite subset config exists.
+
+### Acceptance criteria evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| FakeLLM identical via Orchestrator | `tests/test_orchestrator_single.py::test_orchestrator_matches_react_agent` |
+| Live 5-instance smoke | `tests/test_orchestrator_live_smoke.py` (skip-gated) |
+| Phase 1 tests pass | `make test` → 83 passed, 7 deselected |
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 113 source files
+make test       # exit 0; 83 passed, 7 deselected
+```
+
 ## 2026-12-15 — M9 baseline experiment + report
 
 - Added `src/sweagent_lab/analysis/`: discover runs, reconstruct metrics from

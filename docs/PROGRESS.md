@@ -2,7 +2,37 @@
 
 ## Current
 
-M9 Baseline experiment + report is complete. Phase 1 milestones M0–M9 are done.
+P2-M1 Multi-agent core abstractions is complete. P2-M2 has not started.
+
+## P2-M1 evidence (2026-12-16)
+
+- `make lint` exited 0
+- `make typecheck` exited 0 (`mypy --strict`, 128 source files)
+- `make test` exited 0 (`113 passed, 7 deselected`)
+
+Acceptance:
+
+1. Budget across roles — `tests/test_shared_budget_roles.py`
+2. Schema validation — `tests/test_role_schemas.py`
+3. Least-privilege toolsets — `tests/test_toolset_policies.py`
+4. Per-role accounting + traces show role attribution — `tests/test_role_accounting.py`
+
+Also: `InstanceState`, `BudgetedLLMClient`, `VariantConfig` role/routing/toolset flags.
+
+## P2-M0 evidence (2026-12-16)
+
+- `make lint` exited 0
+- `make typecheck` exited 0 (`mypy --strict`, 113 source files)
+- `make test` exited 0 (`83 passed, 7 deselected`) — includes full Phase 1 suite
+
+Acceptance:
+
+1. FakeLLM regression via new interface — `tests/test_orchestrator_single.py::test_orchestrator_matches_react_agent` (identical termination, patch, calls, cost, trace kinds)
+2. Live 5-instance smoke within noise — hook `tests/test_orchestrator_live_smoke.py` (`live`+`docker`); skip-gated until frozen Lite IDs + keys/Docker
+3. All Phase 1 tests pass — covered by `make test` above
+4. Trace role/node columns — Alembic `20261216_0002`; `test_orchestrator_records_role_node`
+
+Also: `SharedBudget`, `VariantConfig` + `configs/variants/single.yaml`, eval routes through `SingleAgentOrchestrator`.
 
 ## M9 evidence (2026-12-15)
 
@@ -11,13 +41,14 @@ M9 Baseline experiment + report is complete. Phase 1 milestones M0–M9 are done
 - `make test` exited 0 (`74 passed, 6 deselected`)
 - `make run-baseline CONFIG=configs/experiments/baseline_v1.yaml SEEDS="0 1 2"` exited 0
 - `make report CONFIG=configs/experiments/baseline_v1.yaml` exited 0
-  - regenerated `docs/baseline_report.md` from traces (3 seeds, pooled resolve_rate=1.0)
+  - regenerated `docs/baseline_report.md` from traces (3 seeds; offline
+    UnlabeledHarness → pooled resolve_rate=0.0 until MODE=live)
   - `docs/baseline_report.json`, `outputs/baseline_v1/failures.csv`
 
 Acceptance:
 
-1. All numbers regenerate from storage via `make report` — analysis reconstructs
-   runs from TraceRecorder (JSONL/SQL); report states “regenerated from stored traces”
+1. All numbers regenerate from the DB via `make report` — analysis defaults to
+   `--recorder sql`; JSONL remains opt-in. Report states “regenerated from stored traces”
 2. README one-command reproduction section — see README “Reproduce”
 
 Also: per-seed + pooled tables, bootstrap CIs, cost/termination breakdown,
@@ -37,7 +68,7 @@ Acceptance:
 ## M7 evidence (2026-12-15)
 
 - `make run-eval CONFIG=configs/experiments/baseline_v1.yaml` exited 0
-- Offline FakeHarness pilot; live path documented
+- Offline UnlabeledHarness pilot (no resolve labels); live path documented
 
 ## Milestones
 
@@ -54,4 +85,16 @@ Acceptance:
 
 
 
-##PHASE 2
+## Phase 2 milestones
+
+- P2-M0 Freeze, seams, regression: done
+- P2-M1 Multi-agent core abstractions: done
+- P2-M2 LangGraph orchestrator + Coordinator: not started
+- P2-M3 Shared memory: not started
+- P2-M4 Codebase understanding: not started
+- P2-M5 Role agents: not started
+- P2-M6 Reliability: not started
+- P2-M7 Human approval checkpoints: not started
+- P2-M8 Security hardening: not started
+- P2-M9 Ablation framework: not started
+- P2-M10 Pilot and freeze: not started

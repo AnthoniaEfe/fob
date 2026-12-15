@@ -26,10 +26,15 @@ class Prediction:
 
 @dataclass(frozen=True)
 class HarnessInstanceResult:
-    """Official (or fake) harness outcome for one instance."""
+    """Harness outcome for one instance.
+
+    ``resolved`` is set only by the official SWE-bench harness. Offline /
+    unlabeled backends leave it ``None`` so metrics never treat smoke scores
+    as research resolve labels.
+    """
 
     instance_id: str
-    resolved: bool
+    resolved: bool | None
     harness_log: str
     meta: dict[str, Any] = field(default_factory=dict)
 

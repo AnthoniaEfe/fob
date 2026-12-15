@@ -7,6 +7,9 @@ from typing import Any, Protocol, runtime_checkable
 
 from sweagent_lab.llm.types import ChatMessage, TokenUsage
 
+DEFAULT_AGENT_ROLE = "single"
+DEFAULT_GRAPH_NODE = "single_agent"
+
 
 @dataclass(frozen=True)
 class RunStart:
@@ -19,6 +22,7 @@ class RunStart:
     seed: int
     git_sha: str | None = None
     meta: dict[str, Any] | None = None
+    variant_config_hash: str | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +69,9 @@ class TraceRecorder(Protocol):
         step_index: int,
         kind: str,
         detail: dict[str, Any],
+        *,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         """Append an ordered step."""
 
@@ -81,6 +88,8 @@ class TraceRecorder(Protocol):
         finish_reason: str | None,
         latency_ms: float,
         cached: bool,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         """Persist one LLM completion."""
 
@@ -94,6 +103,8 @@ class TraceRecorder(Protocol):
         ok: bool,
         output: str,
         error: str | None,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         """Persist one tool invocation."""
 

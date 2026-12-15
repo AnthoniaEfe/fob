@@ -27,8 +27,8 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=(
             "live=Docker+provider LLM+official harness; "
-            "offline=local sandbox+FakeLLM+FakeHarness. "
-            "Default: offline (pilot-safe). Pass --mode live for real runs."
+            "offline=local sandbox+FakeLLM+UnlabeledHarness (no resolve labels). "
+            "Default: offline (pilot-safe). Pass --mode live for official harness."
         ),
     )
     parser.add_argument(
@@ -40,8 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--recorder",
         choices=("jsonl", "sql"),
-        default=None,
-        help="Trace backend. Default: jsonl for offline, sql for live.",
+        default="sql",
+        help="Trace backend (default: sql / Postgres or DATABASE_URL). Use jsonl to opt out.",
     )
     parser.add_argument(
         "--max-workers",
@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
 
-    recorder_kind = args.recorder or ("jsonl" if mode == "offline" else "sql")
+    recorder_kind = args.recorder
     recorder: TraceRecorder
     if recorder_kind == "jsonl":
         trace_dir = runtime.output_dir / "_traces"

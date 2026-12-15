@@ -1,4 +1,4 @@
-"""Official SWE-bench harness adapter + offline fake harness."""
+"""Official SWE-bench harness adapter + offline unlabeled / smoke helpers."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from sweagent_lab.eval.types import HarnessInstanceResult, Prediction
 
 @runtime_checkable
 class Harness(Protocol):
-    """Score predictions; sole source of resolve labels."""
+    """Score predictions; sole source of resolve labels when official."""
 
     def evaluate(
         self,
@@ -26,8 +26,8 @@ class Harness(Protocol):
         """Return per-instance resolved flags and harness logs."""
 
 
-class FakeHarness:
-    """Offline stand-in: non-empty patch ⇒ resolved (deterministic tests only)."""
+class UnlabeledHarness:
+    """Offline default: record logs only; never set research resolve labels."""
 
     def evaluate(
         self,
@@ -41,17 +41,59 @@ class FakeHarness:
         output_dir.mkdir(parents=True, exist_ok=True)
         results: list[HarnessInstanceResult] = []
         for pred in predictions:
-            resolved = bool(pred.model_patch.strip())
             log = (
-                f"fake_harness resolved={resolved} "
+                "unlabeled_harness: no official SWE-bench resolve label; "
                 f"instance_id={pred.instance_id} patch_chars={len(pred.model_patch)}"
             )
             results.append(
                 HarnessInstanceResult(
                     instance_id=pred.instance_id,
-                    resolved=resolved,
+                    resolved=None,
                     harness_log=log,
-                    meta={"backend": "fake"},
+                    meta={"backend": "unlabeled"},
+                )
+            )
+        (output_dir / "unlabeled_harness_report.json").write_text(
+            json.dumps([r.__dict__ for r in results], indent=2),
+            encoding="utf-8",
+        )
+        return results
+
+
+class FakeHarness:
+    """Test helper: smoke signal in meta only; ``resolved`` stays ``None``.
+
+    Do not use for research resolve rates. Prefer :class:`UnlabeledHarness`
+    for offline eval defaults.
+    """
+
+    def evaluate(
+        self,
+        predictions: list[Prediction],
+        *,
+        run_id: str,
+        dataset_name: str,
+        output_dir: Path,
+    ) -> list[HarnessInstanceResult]:
+        del run_id, dataset_name
+        output_dir.mkdir(parents=True, exist_ok=True)
+        results: list[HarnessInstanceResult] = []
+        for pred in predictions:
+            nonempty = bool(pred.model_patch.strip())
+            log = (
+                "fake_harness: smoke only (resolved left unlabeled); "
+                f"nonempty_patch={nonempty} "
+                f"instance_id={pred.instance_id} patch_chars={len(pred.model_patch)}"
+            )
+            results.append(
+                HarnessInstanceResult(
+                    instance_id=pred.instance_id,
+                    resolved=None,
+                    harness_log=log,
+                    meta={
+                        "backend": "fake",
+                        "smoke_nonempty_patch": nonempty,
+                    },
                 )
             )
         (output_dir / "fake_harness_report.json").write_text(

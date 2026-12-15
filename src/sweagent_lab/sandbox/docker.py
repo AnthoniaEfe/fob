@@ -21,6 +21,8 @@ from sweagent_lab.sandbox.resources import SandboxResources
 
 WORKSPACE = "/testbed"
 SANDBOX_LABEL = "sweagent_lab.sandbox"
+# Explicit empty map: never forward host API keys / secrets into the container.
+EMPTY_CONTAINER_ENV: dict[str, str] = {}
 _ACTIVE_SANDBOXES: weakref.WeakSet[DockerSandbox] = weakref.WeakSet()
 _ATEXIT_REGISTERED = False
 _ATEXIT_LOCK = threading.Lock()
@@ -105,6 +107,8 @@ class DockerSandbox:
             command=["sleep", "infinity"],
             working_dir=WORKSPACE,
             network_mode="none",
+            # Never forward host credentials into the container.
+            environment=dict(EMPTY_CONTAINER_ENV),
             mem_limit=self._resources.mem_limit,
             nano_cpus=self._resources.nano_cpus,
             pids_limit=self._resources.pids_limit,
@@ -145,6 +149,7 @@ class DockerSandbox:
             workdir=WORKSPACE,
             demux=True,
             user="root",
+            environment=dict(EMPTY_CONTAINER_ENV),
         )
         # 127 => timeout(1) missing in the image; enforce on the host instead.
         if int(exit_code) == 127:
@@ -288,6 +293,7 @@ class DockerSandbox:
                     workdir=WORKSPACE,
                     demux=True,
                     user="root",
+                    environment=dict(EMPTY_CONTAINER_ENV),
                 )
                 result["exit_code"] = int(exit_code)
                 result["output"] = _split_demux(output)

@@ -10,6 +10,8 @@ from uuid import uuid4
 
 from sweagent_lab.llm.types import ChatMessage, TokenUsage
 from sweagent_lab.tracing.protocol import (
+    DEFAULT_AGENT_ROLE,
+    DEFAULT_GRAPH_NODE,
     InstanceSummary,
     ReconstructedRun,
     RunStart,
@@ -70,6 +72,7 @@ class JsonlTraceRecorder:
                 "seed": info.seed,
                 "git_sha": info.git_sha,
                 "meta": info.meta,
+                "variant_config_hash": info.variant_config_hash,
                 "status": "running",
             },
         )
@@ -96,6 +99,9 @@ class JsonlTraceRecorder:
         step_index: int,
         kind: str,
         detail: dict[str, Any],
+        *,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         run_id = self._run_id_for_instance(run_instance_id)
         self._append(
@@ -106,6 +112,8 @@ class JsonlTraceRecorder:
                 "step_index": step_index,
                 "kind": kind,
                 "detail": detail,
+                "agent_role": agent_role,
+                "graph_node": graph_node,
             },
         )
 
@@ -122,6 +130,8 @@ class JsonlTraceRecorder:
         finish_reason: str | None,
         latency_ms: float,
         cached: bool,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         run_id = self._run_id_for_instance(run_instance_id)
         self._append(
@@ -138,6 +148,8 @@ class JsonlTraceRecorder:
                 "finish_reason": finish_reason,
                 "messages": [m.model_dump(mode="json") for m in messages],
                 "response": {"content": response_content, "tool_calls": tool_calls},
+                "agent_role": agent_role,
+                "graph_node": graph_node,
             },
         )
 
@@ -151,6 +163,8 @@ class JsonlTraceRecorder:
         ok: bool,
         output: str,
         error: str | None,
+        agent_role: str = DEFAULT_AGENT_ROLE,
+        graph_node: str = DEFAULT_GRAPH_NODE,
     ) -> None:
         run_id = self._run_id_for_instance(run_instance_id)
         self._append(
@@ -164,6 +178,8 @@ class JsonlTraceRecorder:
                 "ok": ok,
                 "output": output,
                 "error": error,
+                "agent_role": agent_role,
+                "graph_node": graph_node,
             },
         )
 
@@ -249,6 +265,8 @@ class JsonlTraceRecorder:
                         "step_index": obj["step_index"],
                         "kind": obj["kind"],
                         "detail": obj["detail"],
+                        "agent_role": obj.get("agent_role", DEFAULT_AGENT_ROLE),
+                        "graph_node": obj.get("graph_node", DEFAULT_GRAPH_NODE),
                     }
                 )
             elif event == "llm_call":
@@ -264,6 +282,8 @@ class JsonlTraceRecorder:
                         "finish_reason": obj.get("finish_reason"),
                         "messages": obj.get("messages"),
                         "response": obj.get("response"),
+                        "agent_role": obj.get("agent_role", DEFAULT_AGENT_ROLE),
+                        "graph_node": obj.get("graph_node", DEFAULT_GRAPH_NODE),
                     }
                 )
             elif event == "tool_call":
@@ -276,6 +296,8 @@ class JsonlTraceRecorder:
                         "ok": obj["ok"],
                         "output": obj.get("output"),
                         "error": obj.get("error"),
+                        "agent_role": obj.get("agent_role", DEFAULT_AGENT_ROLE),
+                        "graph_node": obj.get("graph_node", DEFAULT_GRAPH_NODE),
                     }
                 )
             elif event == "finish_instance":

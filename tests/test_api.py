@@ -106,8 +106,8 @@ def test_submit_list_inspect_run(api_env: tuple[TestClient, Path]) -> None:
     assert detail["status"] == "completed", detail.get("error")
     metrics = cast(dict[str, Any], detail["metrics"])
     assert metrics["n_instances"] == 2
-    assert metrics["n_resolved"] == 2
-    assert abs(float(metrics["resolve_rate"]) - 1.0) < 1e-9
+    assert metrics["n_resolved"] == 0
+    assert abs(float(metrics["resolve_rate"]) - 0.0) < 1e-9
     assert detail["instance_ids"] == ["pilot__alpha-1", "pilot__beta-2"]
 
     trace = client.get(f"/runs/{run_id}/instances/pilot__alpha-1")
@@ -115,7 +115,7 @@ def test_submit_list_inspect_run(api_env: tuple[TestClient, Path]) -> None:
     tbody = cast(dict[str, Any], trace.json())
     assert tbody["instance_id"] == "pilot__alpha-1"
     assert tbody["termination_reason"] == "submit"
-    assert tbody["resolved"] is True
+    assert tbody["resolved"] is None
     assert len(cast(list[Any], tbody["llm_calls_detail"])) >= 1
     assert len(cast(list[Any], tbody["tool_calls_detail"])) >= 1
     assert len(cast(list[Any], tbody["steps_detail"])) >= 1

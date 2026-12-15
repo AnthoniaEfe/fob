@@ -1,6 +1,6 @@
 # 5-instance pilot for M7. Immutable once used in a real experiment run.
 # Offline: make run-eval CONFIG=configs/experiments/baseline_v1.yaml
-#   (defaults to offline FakeLLM + FakeHarness + tests/fixtures/pilot_5.json
+#   (defaults to offline FakeLLM + UnlabeledHarness + tests/fixtures/pilot_5.json
 #    when OPENAI_API_KEY is unset)
 # Live: set OPENAI_API_KEY, make db-up && make migrate, then
 #   make run-eval CONFIG=configs/experiments/baseline_v1.yaml MODE=live

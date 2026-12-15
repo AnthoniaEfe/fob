@@ -68,9 +68,10 @@ def render_published_section() -> str:
     lines.extend(
         [
             "",
-            "**Caveats for this repo's offline pilot:** FakeLLM + FakeHarness scores",
-            "are not SWE-bench resolve rates. Live runs (`MODE=live` + official harness)",
-            "are required before any comparison to the table above.",
+            "**Caveats for this repo's offline pilot:** FakeLLM + UnlabeledHarness",
+            "leave resolve labels unset (`resolved=None`); they are not SWE-bench",
+            "resolve rates. Live runs (`MODE=live` + official harness) are required",
+            "before any comparison to the table above.",
             "",
         ]
     )
