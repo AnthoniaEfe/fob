@@ -9,6 +9,8 @@ dependencies = [
     "datasets>=3",
     "docker>=7.2.0",
     "fastapi>=0.115",
+    "langgraph>=1.3.4",
+    "langgraph-checkpoint-postgres>=3.3.0",
     "openai>=3.69.0",
     "psycopg[binary]>=3",
     "pydantic>=2",
@@ -61,4 +63,5 @@ markers = [
     "docker: tests that require Docker",
     "live: tests that call a real LLM",
     "network: tests that need network access (Hugging Face, etc.)",
+    "services: tests that need docker-compose services (Postgres/Redis)",
 ]

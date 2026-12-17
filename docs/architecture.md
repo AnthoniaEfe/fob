@@ -154,7 +154,8 @@ Serve: `make serve-api` or `python -m sweagent_lab.api`.
 config)` and wraps `ReActAgent`. Traces carry `agent_role` / `graph_node`
 (defaults `single` / `single_agent`). `SharedBudget` tracks matched per-instance
 ceilings; `VariantConfig` is hashed separately from Phase 1 `ExperimentConfig`.
-LangGraph imports are reserved for `orchestration/langgraph_impl/` (later).
+LangGraph imports are confined to `orchestration/langgraph_impl/`
+(`LangGraphOrchestrator`, Coordinator edges, MemorySaver/Postgres checkpointer).
 
 ## Baseline report (M9)
 

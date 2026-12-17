@@ -2,7 +2,23 @@
 
 ## Current
 
-P2-M1 Multi-agent core abstractions is complete. P2-M2 has not started.
+P2-M2 LangGraph orchestrator + deterministic Coordinator is complete. P2-M3 has not started.
+
+## P2-M2 evidence (2026-12-17)
+
+- `make lint` exited 0
+- `make typecheck` exited 0 (`mypy --strict`, 140 source files)
+- `make test` exited 0 (`133 passed, 8 deselected`)
+
+Acceptance:
+
+1. Success / test-fail-loop / review-reject / cap / budget-exhaustion paths — `tests/test_langgraph_paths.py`
+2. Shared Orchestrator contract (SingleAgent + LangGraph) — `tests/test_orchestrator_contract.py`
+3. Kill-and-resume from checkpoint — `tests/test_langgraph_resume.py::test_kill_and_resume_memory_checkpointer`
+4. Coordinator (zero LLM) + import boundary — `tests/test_coordinator.py`, `test_import_boundary_no_langgraph_outside_impl`
+5. Phase 1 / P2-M0 / P2-M1 regression — covered by full `make test` above
+
+Also: `orchestration/langgraph_impl/`, `orchestration/factory.py`, `configs/variants/multi3.yaml` + `multi5.yaml`; CI uses MemorySaver; Postgres checkpointer behind `@pytest.mark.services`.
 
 ## P2-M1 evidence (2026-12-16)
 
@@ -89,7 +105,7 @@ Acceptance:
 
 - P2-M0 Freeze, seams, regression: done
 - P2-M1 Multi-agent core abstractions: done
-- P2-M2 LangGraph orchestrator + Coordinator: not started
+- P2-M2 LangGraph orchestrator + Coordinator: done
 - P2-M3 Shared memory: not started
 - P2-M4 Codebase understanding: not started
 - P2-M5 Role agents: not started

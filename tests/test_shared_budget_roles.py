@@ -119,8 +119,8 @@ def test_disabled_role_adds_zero_cost() -> None:
     variant = VariantConfig(
         schema_version=1,
         name="no_reviewer",
-        topology="single",
-        roles_enabled=["planner", "developer"],
+        topology="multi3",
+        roles_enabled=["planner", "developer", "tester"],
     )
     with pytest.raises(ValueError, match="disabled"):
         resolve_role_model(variant, "reviewer", _model())

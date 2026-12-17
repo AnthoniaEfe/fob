@@ -13,6 +13,8 @@ TerminationReason = Literal[
     "max_wall_time",
     "malformed_tool_calls",
     "error",
+    "dev_test_cap",
+    "review_cap",
 ]
 
 

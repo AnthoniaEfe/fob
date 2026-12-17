@@ -16,7 +16,7 @@ typecheck:
 	uv run mypy --strict src tests
 
 test:
-	uv run pytest -q -m "not network and not docker and not live"
+	uv run pytest -q -m "not network and not docker and not live and not services"
 
 test-docker:
 	uv run pytest -q -m docker

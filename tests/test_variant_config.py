@@ -31,7 +31,7 @@ def test_variant_hash_stable() -> None:
 
 def test_unknown_topology_rejected() -> None:
     with pytest.raises(ValidationError):
-        VariantConfig.model_validate({"schema_version": 1, "name": "x", "topology": "multi5"})
+        VariantConfig.model_validate({"schema_version": 1, "name": "x", "topology": "octo"})
 
 
 def test_extra_fields_rejected() -> None:

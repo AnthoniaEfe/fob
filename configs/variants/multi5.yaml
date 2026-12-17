@@ -1,0 +1,15 @@
+# 5-agent topology: Planner → Researcher → Developer → Tester → Reviewer.
+schema_version: 1
+name: multi5
+topology: multi5
+roles_enabled:
+  - planner
+  - researcher
+  - developer
+  - tester
+  - reviewer
+toolset_profile: least_privilege
+routing_mode: rule
+max_plan_revisions: 2
+max_dev_test_iters: 3
+max_review_rounds: 2

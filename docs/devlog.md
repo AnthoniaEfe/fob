@@ -1,5 +1,39 @@
 # Devlog
 
+## 2026-12-17 — P2-M2 LangGraph orchestrator + Coordinator
+
+- Added `orchestration/langgraph_impl/`: pure `coordinator` (zero LLM),
+  `nodes`/`graph` (StateGraph), `checkpoint` (MemorySaver + Postgres context),
+  `LangGraphOrchestrator`, ScriptedRole stubs for path tests.
+- Added `orchestration/factory.py` (`single` → SingleAgent; `multi3`/`multi5` → LangGraph).
+- Variant topologies `multi3` / `multi5` + YAML configs; loop caps
+  `max_dev_test_iters` / `max_review_rounds` → `dev_test_cap` / `review_cap`.
+- Assumptions (approved): multi3 skips Researcher+Reviewer; resume via
+  checkpointer+`thread_id` (Protocol `run` unchanged); `max_plan_revisions`
+  hashed but unused in M2 graph; eval default stays single; roles are stubs
+  until P2-M5; CI uses MemorySaver (`@pytest.mark.services` for Postgres).
+
+### Acceptance criteria evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| Success path | `tests/test_langgraph_paths.py::test_success_path_multi5` (+ multi3 skip) |
+| Test-fail loop | `test_test_fail_loop_then_pass` |
+| Review-reject loop | `test_review_reject_then_approve` |
+| Caps | `test_dev_test_cap`, `test_review_cap` |
+| Budget exhaustion | `test_budget_exhaustion_mid_graph` |
+| Orchestrator contract | `tests/test_orchestrator_contract.py` |
+| Kill-and-resume | `tests/test_langgraph_resume.py::test_kill_and_resume_memory_checkpointer` |
+| langgraph import boundary | `test_import_boundary_no_langgraph_outside_impl` |
+
+### Commands
+
+```
+make lint       # exit 0
+make typecheck  # exit 0; 140 source files
+make test       # exit 0; 133 passed, 8 deselected
+```
+
 ## 2026-12-16 — P2-M1 multi-agent core abstractions
 
 - Added `agents/`: `Role` Protocol, handoff/plan/context/test/review schemas,

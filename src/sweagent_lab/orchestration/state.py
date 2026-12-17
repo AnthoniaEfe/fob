@@ -16,8 +16,9 @@ from sweagent_lab.agents.schemas import (
 class InstanceState(BaseModel):
     """Shared typed state / blackboard for one instance run.
 
-    Role-specific slots stay ``None`` until a role writes them (P2-M5).
+    Role-specific slots stay ``None`` until a role writes them.
     Handoffs are append-only structured summaries.
+    Loop counters drive the deterministic Coordinator (P2-M2).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -30,6 +31,10 @@ class InstanceState(BaseModel):
     review_verdict: ReviewVerdictPayload | None = None
     handoffs: list[HandoffMessage] = Field(default_factory=list)
     meta: dict[str, str] = Field(default_factory=dict)
+    # Coordinator loop counters (P2-M2).
+    dev_test_iters: int = 0
+    review_rounds: int = 0
+    last_loop_exit_reason: str | None = None
 
     def append_handoff(self, message: HandoffMessage) -> None:
         """Record a structured handoff on the blackboard."""
