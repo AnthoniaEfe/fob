@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from fake_sandbox import make_instance
-from sweagent_lab.sandbox.host_exec import minimal_environ
+from sweagent_lab.sandbox.host_exec import _linux_bwrap_argv, minimal_environ
 from sweagent_lab.sandbox.offline import OfflineSandbox
 
 
@@ -66,3 +66,30 @@ def test_minimal_environ_excludes_host_keys(
     assert "OPENAI_API_KEY" not in env
     assert "DATABASE_URL" not in env
     assert env["HOME"] == str(tmp_path.resolve())
+
+
+def test_linux_bwrap_binds_workspace_after_tmpfs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Workspace under /tmp must be bound after --tmpfs /tmp (later mounts win)."""
+    monkeypatch.setattr("sweagent_lab.sandbox.host_exec.shutil.which", lambda _: "bwrap")
+    # Synthetic path matching Linux CI pytest layout; need not exist on disk.
+    workspace = Path(
+        "/tmp/pytest-of-runner/pytest-0/test_linux_bwrap_binds_workspace_after_tmpfs0/testbed"
+    )
+    env = minimal_environ(tmp_path)
+    argv = _linux_bwrap_argv(["true"], workspace=workspace, env=env)
+    tmpfs_at = argv.index("--tmpfs")
+    assert argv[tmpfs_at + 1] == "/tmp"
+    # Find the workspace bind (not ro-binds of system trees).
+    root = str(workspace.resolve())
+    bind_at = None
+    for i, token in enumerate(argv):
+        if token == "--bind" and i + 2 < len(argv) and argv[i + 1] == root and argv[i + 2] == root:
+            bind_at = i
+            break
+    assert bind_at is not None, f"workspace --bind missing in {argv}"
+    chdir_at = argv.index("--chdir")
+    assert argv[chdir_at + 1] == root
+    assert tmpfs_at < bind_at, "--tmpfs /tmp must precede workspace --bind"
+    assert bind_at < chdir_at, "workspace --bind must precede --chdir"

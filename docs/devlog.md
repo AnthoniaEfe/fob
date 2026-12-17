@@ -1,5 +1,15 @@
 # Devlog
 
+## 2026-12-17 — OfflineSandbox bwrap `/tmp` mount order (CI fix)
+
+- Linux CI failed OfflineSandbox `git init` with
+  `bwrap: Can't chdir to /tmp/pytest-of-runner/.../testbed` because
+  `_linux_bwrap_argv` applied `--tmpfs /tmp` *after* binding the workspace
+  under `/tmp`, hiding it (later mounts win).
+- Fix: bind/chdir the workspace *after* `--tmpfs /tmp`. Host `/tmp` stays
+  hidden; pytest workspaces under `/tmp` remain visible.
+- Regression: `tests/test_sandbox_offline_confine.py::test_linux_bwrap_binds_workspace_after_tmpfs`.
+
 ## 2026-12-17 — P2-M2 LangGraph orchestrator + Coordinator
 
 - Added `orchestration/langgraph_impl/`: pure `coordinator` (zero LLM),

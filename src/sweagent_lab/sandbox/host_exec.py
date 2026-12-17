@@ -203,15 +203,14 @@ def _linux_bwrap_argv(
     if bwrap is None:
         raise SandboxError("bwrap (bubblewrap) not found; required for OfflineSandbox on Linux")
     root = str(workspace.resolve())
+    # Mount order matters: --tmpfs /tmp must come *before* binding a workspace
+    # that lives under /tmp (pytest default on Linux CI). Later mounts win, so
+    # binding after tmpfs keeps the workspace visible while still hiding host
+    # /tmp contents.
     cmd: list[str] = [
         bwrap,
         "--unshare-net",
         "--die-with-parent",
-        "--bind",
-        root,
-        root,
-        "--chdir",
-        root,
         "--dev",
         "/dev",
         "--proc",
@@ -237,6 +236,7 @@ def _linux_bwrap_argv(
             continue
         if interp_root.exists():
             cmd.extend(["--ro-bind", text, text])
+    cmd.extend(["--bind", root, root, "--chdir", root])
     cmd.extend(argv)
     return cmd
 
